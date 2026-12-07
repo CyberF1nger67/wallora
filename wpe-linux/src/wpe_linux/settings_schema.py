@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from .options import OPTIONS
 
@@ -77,6 +77,37 @@ def detect_mode(current: dict[str, Any]) -> str:
         if all(current.get(key) == value for key, value in values.items()):
             return name
     return "custom"
+
+
+MODE_CODES: list[str] = [code for code, _label in MODE_LABELS]
+
+
+def mode_changes(mode: str) -> tuple[str, dict[str, Any]]:
+    """What choosing a performance mode does: the hint text and the values it sets.
+
+    "custom" sets nothing.  Both settings windows call this, so the presets and
+    their descriptions live in one place.
+    """
+    from .config import PRESETS
+
+    return MODE_HINTS.get(mode, ""), dict(PRESETS.get(mode, {}))
+
+
+def save_global(read_values: Callable[[], dict[str, Any]],
+                request: Callable[..., dict]) -> tuple[dict | None, str | None]:
+    """Read the form and send it to the daemon.
+
+    Returns (result, None) on success or (None, message for the user).  The
+    windows show the message however they like (label or dialog).
+    """
+    try:
+        values = read_values()
+    except ValueError as exc:
+        return None, f"Проверьте значения: {exc}"
+    try:
+        return request("set-global", values=values), None
+    except SystemExit as exc:
+        return None, str(exc) or "Не удалось сохранить"
 
 
 STEAM_PAGE = "steam"

@@ -852,25 +852,22 @@ class GlobalSettingsDialog(DialogBase):
         self._steam_note_set(message, bad=not ok)
 
     def _on_mode_selected(self) -> None:
-        from .config import PRESETS
+        from .settings_schema import mode_changes
 
         mode = self._mode_codes.get(self._mode_var.get(), "custom")
-        self._mode_hint.configure(text=MODE_HINTS.get(mode, ""))
-        for key, value in PRESETS.get(mode, {}).items():
+        hint, values = mode_changes(mode)
+        self._mode_hint.configure(text=hint)
+        for key, value in values.items():
             self._form.set_value(key, value)
 
     def _save(self) -> None:
         from tkinter import messagebox
 
-        try:
-            values = self._form.values()
-        except ValueError as exc:
-            messagebox.showerror("Настройки", f"Проверьте значения: {exc}", parent=self.window)
-            return
-        try:
-            result = self._request("set-global", values=values)
-        except SystemExit as exc:
-            messagebox.showerror("Настройки", str(exc) or "Не удалось сохранить", parent=self.window)
+        from .settings_schema import save_global
+
+        result, error = save_global(self._form.values, self._request)
+        if error is not None:
+            messagebox.showerror("Настройки", error, parent=self.window)
             return
         self.window.destroy()
         self._on_saved(result)

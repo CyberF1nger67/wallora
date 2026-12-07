@@ -375,24 +375,21 @@ class GlobalSettingsWindow:
             self._stack.set_visible_child_name(row.page)  # type: ignore[attr-defined]
 
     def _on_mode_selected(self, _dropdown, _param) -> None:
-        from .config import PRESETS
+        from .settings_schema import mode_changes
 
         index = self._mode_dropdown.get_selected()
         mode = self._mode_codes[index] if index < len(self._mode_codes) else "custom"
-        self._mode_hint.set_text(self._hints.get(mode, ""))
-        for key_name, value in PRESETS.get(mode, {}).items():
+        hint, values = mode_changes(mode)
+        self._mode_hint.set_text(hint)
+        for key_name, value in values.items():
             self._form.set_value(key_name, value)
 
     def save(self) -> None:
-        try:
-            values = self._form.values()
-        except ValueError as exc:
-            self._error.set_text(f"Проверьте значения: {exc}")
-            return
-        try:
-            result = self._request("set-global", values=values)
-        except SystemExit as exc:
-            self._error.set_text(str(exc) or "Не удалось сохранить")
+        from .settings_schema import save_global
+
+        result, error = save_global(self._form.values, self._request)
+        if error is not None:
+            self._error.set_text(error)
             return
         self.window.close()
         self._on_saved(result)
