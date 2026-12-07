@@ -5,13 +5,15 @@ from unittest import mock
 
 from wpe_linux.config import GLOBAL_KEYS, PRESETS, Config, coerce_global_value
 from wpe_linux.daemon import Daemon
+from wpe_linux.fullscreen import WindowWatcher
+from wpe_linux.power import PowerState
 
 
 def make_daemon(engine: dict) -> Daemon:
     daemon = Daemon.__new__(Daemon)
     daemon.config = Config(Path(tempfile.gettempdir()) / "wpe-test.json", {"engine": engine})
-    daemon._locked = False
-    daemon._idle = False
+    daemon.power = PowerState(lambda: daemon.config)
+    daemon.windows = WindowWatcher(lambda: daemon.config, lambda: daemon.displays, lambda: None)
     return daemon
 
 
@@ -31,46 +33,46 @@ class PresetTests(unittest.TestCase):
 
 class BatteryTests(unittest.TestCase):
     def test_mode_falls_back_to_legacy_flag(self):
-        self.assertEqual(make_daemon({"pause_on_battery": True})._battery_mode(), "pause")
-        self.assertEqual(make_daemon({})._battery_mode(), "none")
-        self.assertEqual(make_daemon({"battery_action": "limit_fps", "pause_on_battery": True})._battery_mode(), "limit_fps")
+        self.assertEqual(make_daemon({"pause_on_battery": True}).power.battery_mode(), "pause")
+        self.assertEqual(make_daemon({}).power.battery_mode(), "none")
+        self.assertEqual(make_daemon({"battery_action": "limit_fps", "pause_on_battery": True}).power.battery_mode(), "limit_fps")
 
     def test_state_depends_on_mode(self):
-        with mock.patch.object(Daemon, "_battery_discharging", return_value=True):
-            self.assertEqual(make_daemon({"battery_action": "pause"})._battery_state(), (True, False))
-            self.assertEqual(make_daemon({"battery_action": "limit_fps"})._battery_state(), (False, True))
-            self.assertEqual(make_daemon({"battery_action": "none"})._battery_state(), (False, False))
-        with mock.patch.object(Daemon, "_battery_discharging", return_value=False):
-            self.assertEqual(make_daemon({"battery_action": "pause"})._battery_state(), (False, False))
+        with mock.patch.object(PowerState, "battery_discharging", return_value=True):
+            self.assertEqual(make_daemon({"battery_action": "pause"}).power.battery_state(), (True, False))
+            self.assertEqual(make_daemon({"battery_action": "limit_fps"}).power.battery_state(), (False, True))
+            self.assertEqual(make_daemon({"battery_action": "none"}).power.battery_state(), (False, False))
+        with mock.patch.object(PowerState, "battery_discharging", return_value=False):
+            self.assertEqual(make_daemon({"battery_action": "pause"}).power.battery_state(), (False, False))
 
 
 class LockIdleTests(unittest.TestCase):
     def test_lock_via_loginctl(self):
         daemon = make_daemon({"pause_on_lock": True})
-        with mock.patch.object(Daemon, "_run_text", return_value="yes"):
-            self.assertTrue(daemon._screen_locked())
-        with mock.patch.object(Daemon, "_run_text", return_value=""):
-            self.assertFalse(daemon._screen_locked())
+        with mock.patch("wpe_linux.power.run_text", return_value="yes"):
+            self.assertTrue(daemon.power.screen_locked())
+        with mock.patch("wpe_linux.power.run_text", return_value=""):
+            self.assertFalse(daemon.power.screen_locked())
 
     def test_lock_disabled(self):
         daemon = make_daemon({"pause_on_lock": False})
-        with mock.patch.object(Daemon, "_run_text", return_value="yes"):
-            self.assertFalse(daemon._screen_locked())
+        with mock.patch("wpe_linux.power.run_text", return_value="yes"):
+            self.assertFalse(daemon.power.screen_locked())
 
     def test_idle_threshold(self):
         daemon = make_daemon({"pause_on_idle": 5})
-        with mock.patch.object(Daemon, "_run_text", return_value="(uint64 299999,)"):
-            self.assertFalse(daemon._user_idle())
-        with mock.patch.object(Daemon, "_run_text", return_value="(uint64 300000,)"):
-            self.assertTrue(daemon._user_idle())
-        self.assertFalse(make_daemon({"pause_on_idle": 0})._user_idle())
+        with mock.patch("wpe_linux.power.run_text", return_value="(uint64 299999,)"):
+            self.assertFalse(daemon.power.user_idle())
+        with mock.patch("wpe_linux.power.run_text", return_value="(uint64 300000,)"):
+            self.assertTrue(daemon.power.user_idle())
+        self.assertFalse(make_daemon({"pause_on_idle": 0}).power.user_idle())
 
     def test_system_paused_combines_states(self):
         daemon = make_daemon({})
         daemon._global_paused = False
-        daemon._battery_paused = False
+        daemon.power.battery_paused = False
         self.assertFalse(daemon._system_paused())
-        daemon._locked = True
+        daemon.power.locked = True
         self.assertTrue(daemon._system_paused())
 
 
@@ -80,29 +82,29 @@ if __name__ == "__main__":
 
 class WindowPauseTests(unittest.TestCase):
     def test_window_covers(self):
-        self.assertTrue(Daemon._window_covers("any", "normal"))
-        self.assertFalse(Daemon._window_covers("any", "none"))
-        self.assertFalse(Daemon._window_covers("maximized", "normal"))
-        self.assertTrue(Daemon._window_covers("maximized", "maximized"))
-        self.assertTrue(Daemon._window_covers("maximized", "fullscreen"))
-        self.assertFalse(Daemon._window_covers("none", "fullscreen"))
+        self.assertTrue(WindowWatcher.window_covers("any", "normal"))
+        self.assertFalse(WindowWatcher.window_covers("any", "none"))
+        self.assertFalse(WindowWatcher.window_covers("maximized", "normal"))
+        self.assertTrue(WindowWatcher.window_covers("maximized", "maximized"))
+        self.assertTrue(WindowWatcher.window_covers("maximized", "fullscreen"))
+        self.assertFalse(WindowWatcher.window_covers("none", "fullscreen"))
 
     def test_window_is_always_pause_never_unload(self):
         # An ordinary window only pauses, even when fullscreen_action is "unload".
         settings = {"pause_on_fullscreen": True, "fullscreen_action": "unload", "pause_on_window": "any"}
-        self.assertEqual(Daemon._level_action(settings, "window"), "pause")
-        self.assertEqual(Daemon._level_action(settings, "fullscreen"), "unload")
-        self.assertEqual(Daemon._level_action(settings, "none"), "none")
+        self.assertEqual(WindowWatcher.level_action(settings, "window"), "pause")
+        self.assertEqual(WindowWatcher.level_action(settings, "fullscreen"), "unload")
+        self.assertEqual(WindowWatcher.level_action(settings, "none"), "none")
 
     def test_window_action_off_when_window_pause_disabled(self):
         settings = {"pause_on_fullscreen": True, "fullscreen_action": "pause", "pause_on_window": "none"}
-        self.assertEqual(Daemon._level_action(settings, "window"), "none")
-        self.assertEqual(Daemon._level_action(settings, "fullscreen"), "pause")
+        self.assertEqual(WindowWatcher.level_action(settings, "window"), "none")
+        self.assertEqual(WindowWatcher.level_action(settings, "fullscreen"), "pause")
 
     def test_fullscreen_action_none_still_pauses_for_windows(self):
         settings = {"pause_on_fullscreen": False, "pause_on_window": "any"}
-        self.assertEqual(Daemon._level_action(settings, "fullscreen"), "none")
-        self.assertEqual(Daemon._level_action(settings, "window"), "pause")
+        self.assertEqual(WindowWatcher.level_action(settings, "fullscreen"), "none")
+        self.assertEqual(WindowWatcher.level_action(settings, "window"), "pause")
 
     def test_query_windows_matches_displays_by_origin(self):
         from types import SimpleNamespace
@@ -112,28 +114,28 @@ class WindowPauseTests(unittest.TestCase):
         payload = '[{"x":0,"y":0,"width":1920,"height":1080,"level":"maximized"},' \
                   '{"x":1920,"y":0,"width":1920,"height":1080,"level":"none"}]'
         out = "(" + repr(payload) + ",)"
-        with mock.patch.object(Daemon, "_run_text", return_value=out):
-            self.assertEqual(daemon._query_windows(), {"DP-1": "maximized", "HDMI-1": "none"})
-        with mock.patch.object(Daemon, "_run_text", return_value=""):
-            self.assertIsNone(daemon._query_windows())
+        with mock.patch("wpe_linux.fullscreen.run_text", return_value=out):
+            self.assertEqual(daemon.windows.query_windows(), {"DP-1": "maximized", "HDMI-1": "none"})
+        with mock.patch("wpe_linux.fullscreen.run_text", return_value=""):
+            self.assertIsNone(daemon.windows.query_windows())
 
     def test_refresh_uses_window_state(self):
         from types import SimpleNamespace
 
         daemon = make_daemon({"pause_on_window": "maximized"})
         daemon.displays = [SimpleNamespace(name="DP-1", x=0, y=0)]
-        daemon._fullscreen = {}
+        daemon.windows.levels = {}
         daemon.config.set_assignment("DP-1", "local:x")
-        with mock.patch.object(Daemon, "_query_windows", return_value={"DP-1": "maximized"}):
-            self.assertTrue(daemon._refresh_fullscreen())
-            self.assertEqual(daemon._fullscreen["DP-1"], "window")
-        with mock.patch.object(Daemon, "_query_windows", return_value={"DP-1": "fullscreen"}):
+        with mock.patch.object(WindowWatcher, "query_windows", return_value={"DP-1": "maximized"}):
+            self.assertTrue(daemon.windows.refresh())
+            self.assertEqual(daemon.windows.levels["DP-1"], "window")
+        with mock.patch.object(WindowWatcher, "query_windows", return_value={"DP-1": "fullscreen"}):
             daemon.config.engine["fullscreen_action"] = "unload"
-            self.assertTrue(daemon._refresh_fullscreen())
-            self.assertEqual(daemon._fullscreen["DP-1"], "fullscreen")
-        with mock.patch.object(Daemon, "_query_windows", return_value={"DP-1": "normal"}):
-            daemon._refresh_fullscreen()
-            self.assertEqual(daemon._fullscreen["DP-1"], "none")
+            self.assertTrue(daemon.windows.refresh())
+            self.assertEqual(daemon.windows.levels["DP-1"], "fullscreen")
+        with mock.patch.object(WindowWatcher, "query_windows", return_value={"DP-1": "normal"}):
+            daemon.windows.refresh()
+            self.assertEqual(daemon.windows.levels["DP-1"], "none")
 
 
 

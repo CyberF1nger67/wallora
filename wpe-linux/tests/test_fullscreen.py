@@ -6,15 +6,16 @@ from unittest import mock
 
 from wpe_linux.cli import parse_setting_value
 from wpe_linux.config import Config, coerce_wallpaper_value
-from wpe_linux.daemon import Daemon
+from wpe_linux.daemon import Daemon  # noqa: F401
+from wpe_linux.fullscreen import WindowWatcher
 
 
 class FullscreenActionTests(unittest.TestCase):
     def test_action_defaults_and_mapping(self):
-        self.assertEqual(Daemon._fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "unload"}), "unload")
-        self.assertEqual(Daemon._fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "pause"}), "pause")
-        self.assertEqual(Daemon._fullscreen_action({"pause_on_fullscreen": False, "fullscreen_action": "unload"}), "none")
-        self.assertEqual(Daemon._fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "bogus"}), "none")
+        self.assertEqual(WindowWatcher.fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "unload"}), "unload")
+        self.assertEqual(WindowWatcher.fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "pause"}), "pause")
+        self.assertEqual(WindowWatcher.fullscreen_action({"pause_on_fullscreen": False, "fullscreen_action": "unload"}), "none")
+        self.assertEqual(WindowWatcher.fullscreen_action({"pause_on_fullscreen": True, "fullscreen_action": "bogus"}), "none")
 
     def test_config_rejects_unknown_action(self):
         with self.assertRaises(ValueError):
@@ -25,7 +26,7 @@ class FullscreenActionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             config = Config(Path(tmp) / "c.json")
             self.assertEqual(config.engine["fullscreen_action"], "unload")
-            self.assertEqual(Daemon._fullscreen_action({"pause_on_fullscreen": True}), "unload")
+            self.assertEqual(WindowWatcher.fullscreen_action({"pause_on_fullscreen": True}), "unload")
 
     def test_invalid_stored_action_falls_back_to_unload(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -41,22 +42,22 @@ class QueryTests(unittest.TestCase):
 
     def test_exit_zero_means_fullscreen(self):
         daemon = self._daemon()
-        self.assertTrue(daemon._query_fullscreen("/bin/true", "DP-1"))
-        self.assertFalse(daemon._query_fullscreen("/bin/false", "DP-1"))
+        self.assertTrue(WindowWatcher.query_fullscreen("/bin/true", "DP-1"))
+        self.assertFalse(WindowWatcher.query_fullscreen("/bin/false", "DP-1"))
 
     def test_display_name_is_passed_in_environment(self):
         daemon = self._daemon()
-        with mock.patch("wpe_linux.daemon.subprocess.run") as run:
+        with mock.patch("wpe_linux.fullscreen.subprocess.run") as run:
             run.return_value = SimpleNamespace(returncode=1)
-            daemon._query_fullscreen("detect --flag", "HDMI-1")
+            WindowWatcher.query_fullscreen("detect --flag", "HDMI-1")
             env = run.call_args.kwargs["env"]
             self.assertEqual(env["WPE_DISPLAY"], "HDMI-1")
             self.assertEqual(run.call_args.args[0], ["detect", "--flag"])
 
     def test_missing_command_is_not_fullscreen(self):
         daemon = self._daemon()
-        self.assertFalse(daemon._query_fullscreen("/nonexistent/binary", "DP-1"))
-        self.assertFalse(daemon._query_fullscreen("", "DP-1"))
+        self.assertFalse(WindowWatcher.query_fullscreen("/nonexistent/binary", "DP-1"))
+        self.assertFalse(WindowWatcher.query_fullscreen("", "DP-1"))
 
 
 class SetValueTests(unittest.TestCase):

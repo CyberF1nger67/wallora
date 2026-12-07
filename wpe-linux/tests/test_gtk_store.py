@@ -49,7 +49,7 @@ class StoreViewTests(unittest.TestCase):
             mock.patch.object(store, "api_key", return_value="0" * 32),
             mock.patch.object(store, "fetch_page", side_effect=self._fetch),
             mock.patch.object(store, "fetch_preview", return_value=None),
-            mock.patch.object(gtk_store, "_discover_installed", return_value=set()),
+            mock.patch.object(store, "installed_item_ids", return_value=set()),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -135,7 +135,7 @@ class StoreViewTests(unittest.TestCase):
             self.assertTrue(pump_until(lambda: first.pending))
         self.assertIn("Открываю Steam", self.statuses)
         self.assertEqual(first.status.get_text(), "Скачивается в Steam…")
-        with mock.patch.object(gtk_store, "_discover_installed", return_value={first.item["id"]}):
+        with mock.patch.object(store, "installed_item_ids", return_value={first.item["id"]}):
             self.assertTrue(pump_until(lambda: first.installed, timeout=8))
         self.assertEqual(first.button.get_label(), "В библиотеке")
         self.assertFalse(first.button.get_sensitive())

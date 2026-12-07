@@ -6,12 +6,8 @@ hotplug events, and exposes a small JSON control socket to the CLI.
 
 from __future__ import annotations
 
-import ast
-import json
 import logging
 import os
-import re
-import shlex
 import shutil
 import signal
 import subprocess
@@ -32,6 +28,8 @@ from .catalog import (
 )
 from .config import GLOBAL_KEYS, WALLPAPER_KEYS, Config, PRESETS, coerce_global_value
 from .engine import EngineError, EngineProcess, EngineSpec
+from .fullscreen import WindowWatcher
+from .power import PowerState
 
 
 LOG = logging.getLogger("wpe-linux.daemon")
@@ -64,16 +62,11 @@ class Daemon:
         self._last_steam_scan = 0.0
         self._last_catalog_signature = catalogue_signature(self.steam)
         self._display_signature = _fingerprint_displays(self.displays)
-        self._battery_paused = False
-        self._battery_limited = False
-        self._locked = False
-        self._idle = False
         self._global_paused = False
-        self._fullscreen: dict[str, str] = {}  # display -> none | window | fullscreen
         self._last_fullscreen_check = 0.0
         self._kde_icons_retry_at = 0.0
-        self._niri_watch = None
-        self._kwin = None  # KWin window bridge, started only on Plasma
+        self.power = PowerState(lambda: self.config)
+        self.windows = WindowWatcher(lambda: self.config, lambda: self.displays, self._niri_event)
         self._restart_at: dict[str, float] = {}
         self._server = None
 
@@ -100,7 +93,7 @@ class Daemon:
         self._server.start()
         LOG.info("wpe-linux %s started (socket=%s)", __version__, socket_path)
         if engine_mod.detect_session().is_kde:
-            self._start_kwin_bridge()
+            self.windows.start_kwin()
         try:
             with self.lock:
                 self.reconcile("startup")
@@ -119,11 +112,7 @@ class Daemon:
         if self.stopped.is_set():
             return
         self.stopped.set()
-        if self._niri_watch is not None:
-            self._niri_watch.stop()
-        if self._kwin is not None:
-            self._kwin.stop()
-            self._kwin = None
+        self.windows.stop()
         if self._server is not None:
             try:
                 self._server.stop()
@@ -214,273 +203,12 @@ class Daemon:
     # ------------------------------------------------------------------
     # reconciliation
 
-    def _battery_mode(self) -> str:
-        """What to do on battery power: none, pause or limit_fps."""
-        mode = self.config.engine.get("battery_action")
-        if mode in {"none", "pause", "limit_fps"}:
-            return mode
-        # Older configs only have the boolean pause_on_battery.
-        return "pause" if self.config.engine.get("pause_on_battery") else "none"
-
-    def _battery_discharging(self) -> bool:
-        batteries: list[tuple[bool, bool]] = []
-        base = Path("/sys/class/power_supply")
-        if not base.is_dir():
-            return False
-        for entry in base.iterdir():
-            try:
-                kind = (entry / "type").read_text().strip()
-            except OSError:
-                continue
-            if kind != "Battery":
-                continue
-            try:
-                status = (entry / "status").read_text().strip().lower()
-            except OSError:
-                status = ""
-            try:
-                online = (entry / "online").read_text().strip() == "1"
-            except OSError:
-                online = False
-            batteries.append((status in {"discharging", "not charging"}, online))
-        if not batteries:
-            return False
-        return all(discharging or not online for discharging, online in batteries)
-
-    def _battery_state(self) -> tuple[bool, bool]:
-        """(paused, fps_limited) because the machine runs on battery."""
-        mode = self._battery_mode()
-        if mode == "none":
-            return False, False
-        on_battery = self._battery_discharging()
-        return (mode == "pause" and on_battery, mode == "limit_fps" and on_battery)
-
-
-    @staticmethod
-    def _run_text(argv: list[str]) -> str:
-        if not argv or shutil.which(argv[0]) is None:
-            return ""
-        try:
-            result = subprocess.run(
-                argv, timeout=2, capture_output=True, text=True, check=False
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return ""
-        return result.stdout.strip() if result.returncode == 0 else ""
-
-    def _screen_locked(self) -> bool:
-        if not self.config.engine.get("pause_on_lock", True):
-            return False
-        session = os.environ.get("XDG_SESSION_ID")
-        argv = ["loginctl", "show-session"] + ([session] if session else []) + ["-p", "LockedHint", "--value"]
-        if self._run_text(argv).lower() == "yes":
-            return True
-        out = self._run_text([
-            "gdbus", "call", "--session", "--dest", "org.gnome.ScreenSaver",
-            "--object-path", "/org/gnome/ScreenSaver",
-            "--method", "org.gnome.ScreenSaver.GetActive",
-        ])
-        return "true" in out.lower()
-
-    def _user_idle(self) -> bool:
-        try:
-            minutes = int(self.config.engine.get("pause_on_idle") or 0)
-        except (TypeError, ValueError):
-            minutes = 0
-        if minutes <= 0:
-            return False
-        out = self._run_text([
-            "gdbus", "call", "--session", "--dest", "org.gnome.Mutter.IdleMonitor",
-            "--object-path", "/org/gnome/Mutter/IdleMonitor/Core",
-            "--method", "org.gnome.Mutter.IdleMonitor.GetIdletime",
-        ]) or self._run_text(["xprintidle"])
-        # gdbus prints "(uint64 12345,)": the idle time is the last number.
-        numbers = re.findall(r"\d+", out)
-        return bool(numbers) and int(numbers[-1]) >= minutes * 60_000
-
-    def _refresh_system_pause(self) -> bool:
-        """Poll screen lock and idle state. True if either changed."""
-        locked, idle = self._screen_locked(), self._user_idle()
-        changed = (locked, idle) != (self._locked, self._idle)
-        self._locked, self._idle = locked, idle
-        return changed
-
     def _system_paused(self) -> bool:
-        return self._global_paused or self._battery_paused or self._locked or self._idle
-
-    @staticmethod
-    def _fullscreen_action(settings: dict) -> str:
-        """What to do while another window is fullscreen on this monitor."""
-        if not settings.get("pause_on_fullscreen", True):
-            return "none"
-        action = str(settings.get("fullscreen_action") or "unload")
-        return action if action in {"pause", "unload"} else "none"
-
-    def _query_fullscreen(self, command: str, display: str) -> bool:
-        """Run the user's fullscreen detector; exit status 0 means 'fullscreen'.
-
-        The command gets the monitor name in WPE_DISPLAY so one script can
-        answer for each output.
-        """
-        try:
-            argv = shlex.split(command)
-        except ValueError:
-            return False
-        if not argv:
-            return False
-        env = os.environ.copy()
-        env["WPE_DISPLAY"] = display
-        try:
-            result = subprocess.run(
-                argv, env=env, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-            )
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-        return result.returncode == 0
-
-    @staticmethod
-    def _window_action(settings: dict) -> str:
-        """Action while an ordinary (not fullscreen) window is open: always pause, never unload."""
-        return "pause" if settings.get("pause_on_window") in {"maximized", "any"} else "none"
-
-    @staticmethod
-    def _level_action(settings: dict, level: str) -> str:
-        """Action for a monitor's cover level: fullscreen uses fullscreen_action, a window only pauses."""
-        if level == "fullscreen":
-            return Daemon._fullscreen_action(settings)
-        if level == "window":
-            return Daemon._window_action(settings)
-        return "none"
-
-    @staticmethod
-    def _window_covers(mode: str, level: str) -> bool:
-        if mode == "any":
-            return level in {"normal", "maximized", "fullscreen"}
-        if mode == "maximized":
-            return level in {"maximized", "fullscreen"}
-        return False
-
-    def _start_kwin_bridge(self) -> None:
-        """Start the KWin script that reports window state on Plasma.
-
-        Without it the daemon cannot see windows on KDE at all, so pause and
-        unload never trigger.  A failure is logged with its reason and the
-        daemon keeps running without window detection.
-        """
-        from .kwin_bridge import KWinBridge
-
-        bridge = KWinBridge()
-        if bridge.start():
-            self._kwin = bridge
-            LOG.info("KWin window detection is active: pause and unload follow windows on KDE")
-        else:
-            LOG.warning(
-                "KWin window detection is unavailable on this Plasma session; "
-                "pause and unload on fullscreen will not trigger. Check python3-dbus and "
-                "python3-gobject (see `wpe-linux doctor`)."
-            )
+        return self._global_paused or self.power.paused
 
     def _niri_event(self) -> None:
         """Niri reported a change: check window state on the next loop iteration."""
         self._last_fullscreen_check = 0.0
-
-    def _query_niri_windows(self) -> dict[str, str] | None:
-        """Which monitors show an open window on Niri.
-
-        Uses the IPC event stream when it is connected and has delivered the
-        initial state; otherwise falls back to polling ``niri msg``.
-        Returns {display name: none|normal|fullscreen}, or None when unavailable.
-        """
-        names = [display.name for display in self.displays]
-        if self._niri_watch is None and os.environ.get("NIRI_SOCKET"):
-            from .niri_stream import NiriWatcher
-
-            self._niri_watch = NiriWatcher(on_change=self._niri_event)
-            self._niri_watch.start()
-        if self._niri_watch is not None and self._niri_watch.ready:
-            return self._niri_watch.levels(names)
-        if shutil.which("niri") is None:
-            return None
-        workspaces = self._run_text(["niri", "msg", "--json", "workspaces"])
-        windows = self._run_text(["niri", "msg", "--json", "windows"])
-        outputs = self._run_text(["niri", "msg", "--json", "outputs"])
-        if not workspaces:
-            return None
-        return displays_mod.niri_window_levels(workspaces, windows, names, outputs)
-
-    def _query_windows(self) -> dict[str, str] | None:
-        """Which windows are open per monitor: {display name: none|normal|maximized|fullscreen}.
-
-        Niri is asked over its IPC, Plasma through the KWin bridge, and other
-        desktops through the GNOME Shell extension.  None means no source is
-        available for this session.
-        """
-        session = engine_mod.detect_session()
-        if session.is_niri:
-            return self._query_niri_windows()
-        if session.is_kde:
-            if self._kwin is None or not self._kwin.running:
-                return None
-            from .kwin_bridge import window_levels
-
-            return window_levels([display.name for display in self.displays])
-        out = self._run_text([
-            "gdbus", "call", "--session", "--dest", "org.wpe_linux.Windows",
-            "--object-path", "/org/wpe_linux/Windows",
-            "--method", "org.wpe_linux.Windows.GetState",
-        ])
-        if not out:
-            return None
-        try:
-            data = json.loads(ast.literal_eval(out)[0])
-        except (ValueError, SyntaxError, IndexError, TypeError):
-            return None
-        if not isinstance(data, list):
-            return None
-        result: dict[str, str] = {}
-        for display in self.displays:
-            match = next(
-                (m for m in data if isinstance(m, dict) and (m.get("x"), m.get("y")) == (display.x, display.y)),
-                None,
-            )
-            if match is None and len(data) == 1 and len(self.displays) == 1 and isinstance(data[0], dict):
-                match = data[0]
-            result[display.name] = str(match.get("level") or "none") if match else "none"
-        return result
-
-    def _refresh_fullscreen(self) -> bool:
-        """Poll window state for monitors that need it. True if anything changed.
-
-        Each monitor gets a level: "fullscreen" (a window covers the whole
-        monitor), "window" (an ordinary window is open) or "none".
-        """
-        command = str(self.config.engine.get("fullscreen_check") or "")
-        mode = str(self.config.engine.get("pause_on_window") or "none")
-        needs_windows = mode in {"maximized", "any"} or any(
-            self._fullscreen_action(self.config.effective(d.name)) != "none" for d in self.displays
-        )
-        windows = self._query_windows() if needs_windows else None
-        current: dict[str, str] = {}
-        for display in self.displays:
-            settings = self.config.effective(display.name)
-            fs_action = self._fullscreen_action(settings)
-            window_action = self._window_action(settings)
-            if not self.config.assignment(display.name) or (fs_action == "none" and window_action == "none"):
-                current[display.name] = "none"
-                continue
-            level = "none"
-            if fs_action != "none" and command and self._query_fullscreen(command, display.name):
-                level = "fullscreen"
-            elif windows is not None:
-                state = windows.get(display.name, "none")
-                if state == "fullscreen" and fs_action != "none":
-                    level = "fullscreen"
-                elif self._window_covers(mode, state):
-                    level = "window"
-            current[display.name] = level
-        changed = current != self._fullscreen
-        self._fullscreen = current
-        return changed
 
     def _kde_wallpaper_wanted(self, kde_icons: bool | None = None) -> bool:
         """Plasma's own wallpaper must be transparent while wpe draws on any monitor.
@@ -613,7 +341,7 @@ class Daemon:
                 process.pause()
             return
 
-        self._battery_paused, self._battery_limited = self._battery_state()
+        self.power.update_battery()
         should_pause = self._system_paused()
 
         for display in self.displays:
@@ -629,7 +357,7 @@ class Daemon:
             try:
                 wallpaper = self.catalog.resolve(ref)
                 settings = self.config.effective(name)
-                if self._battery_limited:
+                if self.power.battery_limited:
                     limit = int(self.config.engine.get("battery_fps") or 15)
                     settings["fps"] = min(int(settings.get("fps") or 30), max(1, limit))
                 spec = engine_mod.build_spec(wallpaper, display, settings, self.config, self.steam)
@@ -645,8 +373,8 @@ class Daemon:
                 self.specs.pop(name, None)
                 continue
             self.errors.pop(name, None)
-            level = self._fullscreen.get(name, "none")
-            action = self._level_action(settings, level)
+            level = self.windows.levels.get(name, "none")
+            action = WindowWatcher.level_action(settings, level)
             if self.processes.get(name) is None or self.processes[name].spec.fingerprint != spec.fingerprint:
                 LOG.info("display %s: wallpaper %r (%s) at %s", name, wallpaper.title, wallpaper.ref, reason or "reconcile")
             if action == "unload":
@@ -730,8 +458,8 @@ class Daemon:
                         try:
                             process.start()
                             # Restore the pause the monitor needs, not only the system-wide one.
-                            level = self._fullscreen.get(name, "none")
-                            action = self._level_action(self.config.effective(name), level)
+                            level = self.windows.levels.get(name, "none")
+                            action = WindowWatcher.level_action(self.config.effective(name), level)
                             if self._system_paused() or action == "pause":
                                 process.pause_after = now + RESUME_WARMUP
                         except EngineError as exc:
@@ -751,12 +479,12 @@ class Daemon:
                 self._last_catalog_signature = new_sig
                 self.catalog.refresh(self.steam)
                 self.reconcile("Workshop content changed")
-            if self._battery_state() != (self._battery_paused, self._battery_limited):
+            if self.power.battery_state() != (self.power.battery_paused, self.power.battery_limited):
                 self.reconcile("battery state changed")
             if now - self._last_fullscreen_check >= 2.0:
                 self._last_fullscreen_check = now
-                fullscreen_changed = self._refresh_fullscreen()
-                system_changed = self._refresh_system_pause()
+                fullscreen_changed = self.windows.refresh()
+                system_changed = self.power.refresh()
                 if fullscreen_changed or system_changed:
                     self.reconcile("fullscreen or screen state changed")
 
@@ -958,7 +686,7 @@ class Daemon:
 
     def get_global_settings(self) -> dict:
         settings = {key: self.config.engine.get(key) for key in sorted(GLOBAL_KEYS)}
-        settings["battery_action"] = self._battery_mode()
+        settings["battery_action"] = self.power.battery_mode()
         return {"settings": settings}
 
     def set_global_settings(self, values: dict) -> dict:
@@ -1099,7 +827,7 @@ class Daemon:
                     except CatalogError:
                         entry = None
                 settings = self.config.effective(name)
-                level = self._fullscreen.get(name, "none")
+                level = self.windows.levels.get(name, "none")
                 display_status.append(
                     {
                         "display": display.to_dict(),
@@ -1111,7 +839,7 @@ class Daemon:
                         # detector sees and what the settings say to do about it.
                         "window": {
                             "level": level,
-                            "action": self._level_action(settings, level),
+                            "action": WindowWatcher.level_action(settings, level),
                             "pause_on_fullscreen": bool(settings.get("pause_on_fullscreen", True)),
                             "fullscreen_action": settings.get("fullscreen_action"),
                             "pause_on_window": settings.get("pause_on_window"),
@@ -1140,11 +868,11 @@ class Daemon:
                 "session": engine_mod.detect_session().__dict__,
                 "backend": backend,
                 "paused": self._global_paused,
-                "battery_paused": self._battery_paused,
-                "battery_fps_limited": self._battery_limited,
-                "screen_locked": self._locked,
-                "user_idle": self._idle,
-                "fullscreen": dict(self._fullscreen),
+                "battery_paused": self.power.battery_paused,
+                "battery_fps_limited": self.power.battery_limited,
+                "screen_locked": self.power.locked,
+                "user_idle": self.power.idle,
+                "fullscreen": dict(self.windows.levels),
                 "engine": engine_status,
                 "steam": self.steam.to_dict(),
                 "catalog": {

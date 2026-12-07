@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import engine
+from wpe_linux import session
 
 
 class NiriSocketDiscoveryTests(unittest.TestCase):
@@ -26,7 +26,7 @@ class NiriSocketDiscoveryTests(unittest.TestCase):
             try:
                 env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-1"}
                 with mock.patch.dict(os.environ, env, clear=True):
-                    found = engine._discover_niri_socket()
+                    found = session._discover_niri_socket()
                     self.assertEqual(found, str(runtime / "niri.wayland-1.200.sock"))
                     self.assertEqual(os.environ["NIRI_SOCKET"], found)
             finally:
@@ -35,12 +35,12 @@ class NiriSocketDiscoveryTests(unittest.TestCase):
 
     def test_existing_niri_socket_is_kept(self):
         with mock.patch.dict(os.environ, {"NIRI_SOCKET": "/x/niri.sock"}, clear=True):
-            self.assertEqual(engine._discover_niri_socket(), "/x/niri.sock")
+            self.assertEqual(session._discover_niri_socket(), "/x/niri.sock")
 
     def test_nothing_found(self):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": tmp}, clear=True):
-                self.assertIsNone(engine._discover_niri_socket())
+                self.assertIsNone(session._discover_niri_socket())
                 self.assertNotIn("NIRI_SOCKET", os.environ)
 
 

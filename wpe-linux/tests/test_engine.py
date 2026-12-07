@@ -59,9 +59,13 @@ class EngineSpecTests(unittest.TestCase):
         )
 
     def build(self, settings, session_value, protocols=(), wallpaper=None):
+        # choose_backend lives in session.py and calls its own wayland_protocols,
+        # so the protocol list has to be patched there as well as on the engine facade.
         with mock.patch.object(engine, "detect_session", return_value=session_value), mock.patch.object(
             engine, "wayland_protocols", return_value=set(protocols)
-        ), mock.patch.object(engine.paths, "find_x11_helper", return_value=self.helper):
+        ), mock.patch("wpe_linux.session.wayland_protocols", return_value=set(protocols)), mock.patch.object(
+            engine.paths, "find_x11_helper", return_value=self.helper
+        ):
             return engine.build_spec(
                 wallpaper or self.wallpaper(),
                 self.display,

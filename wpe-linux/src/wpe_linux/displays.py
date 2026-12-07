@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import subprocess
 from dataclasses import dataclass
+
+LOG = logging.getLogger("wpe-linux.displays")
 
 
 @dataclass(frozen=True)
@@ -298,7 +301,8 @@ def _gnome_displays() -> list[Display]:
         if result is None:
             return []
         return parse_gnome(result.unpack())
-    except Exception:
+    except Exception as exc:  # GLib.Error or a changed reply format; fall back to the other sources
+        LOG.warning("GNOME display query failed, trying other sources: %s", exc)
         return []
 
 

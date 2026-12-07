@@ -351,8 +351,8 @@ class KWinBridge:
         if loop is not None:
             try:
                 loop.quit()
-            except Exception:  # noqa: BLE001 - shutting down
-                pass
+            except Exception:  # noqa: BLE001 - shutting down; never fail the stop
+                LOG.debug("Could not quit the KWin bridge loop", exc_info=True)
         thread = self._thread
         if thread is not None and thread.is_alive():
             thread.join(timeout=3)
@@ -362,8 +362,8 @@ class KWinBridge:
         if name is not None:
             try:
                 name.release()
-            except Exception:  # noqa: BLE001 - shutting down
-                pass
+            except Exception:  # noqa: BLE001 - shutting down; never fail the stop
+                LOG.debug("Could not release the KWin bus name", exc_info=True)
             self._name = None
         foreground.clear_state("kwin")
         try:

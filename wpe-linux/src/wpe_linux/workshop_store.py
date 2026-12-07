@@ -10,6 +10,7 @@ Steam client: see workshop.open_workshop_item.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -19,6 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .errors import WpeError
+
+LOG = logging.getLogger("wpe-linux.store")
 
 WORKSHOP_APP_ID = "431960"
 QUERY_URL = "https://api.steampowered.com/IPublishedFileService/QueryFiles/v1/"
@@ -58,7 +62,7 @@ PERIODS = [
 MATURE_TAG = "Mature"
 
 
-class StoreError(Exception):
+class StoreError(WpeError):
     pass
 
 
@@ -259,3 +263,35 @@ def fetch_preview(item: dict[str, Any], timeout: float = 15.0) -> Path | None:
         return None
     target.write_bytes(data)
     return target
+
+
+# Shown in the store when no Steam Web API key is saved (both Tk and GTK windows).
+NEED_KEY_TITLE = "Нужен ключ Steam Web API"
+NEED_KEY_HINT = (
+    "Добавьте свой ключ в «Настройки → Steam» или нажмите «Ключ Steam» внизу. "
+    "Получить его можно на steamcommunity.com/dev/apikey."
+)
+NEED_KEY_STATUS = "Без ключа Steam Web API магазин недоступен. Добавьте ключ в «Настройки → Steam»."
+
+
+def build_filters(type_key: str, genres, period_key: str, exclude_mature: bool) -> dict[str, Any]:
+    """Query filters from the store's selections; keys are the SORTS/TYPE_TAGS/PERIODS codes."""
+    tag = next((t for k, _label, t in TYPE_TAGS if k == type_key), None)
+    days = next((d for k, _label, d in PERIODS if k == period_key), None)
+    return {
+        "type_tag": tag,
+        "genres": list(genres),
+        "exclude_mature": bool(exclude_mature),
+        "days": days,
+    }
+
+
+def installed_item_ids() -> set[str]:
+    """Workshop item ids that Steam has installed for Wallpaper Engine. Empty on any error."""
+    from .steam import discover as discover_steam
+
+    try:
+        return set(discover_steam().installed)
+    except Exception:  # Steam may be half-written or unreadable; retried on the next poll
+        LOG.debug("Cannot read installed Steam items", exc_info=True)
+        return set()

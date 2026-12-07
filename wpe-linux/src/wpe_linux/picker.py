@@ -232,7 +232,7 @@ def apply_dark_theme(root) -> None:
     style = ttk.Style(root)
     try:
         style.theme_use("clam")
-    except Exception:
+    except tk.TclError:
         pass
     style.configure(".", background=BG, foreground=TEXT, bordercolor=BORDER, lightcolor=SURFACE_2,
                     darkcolor=SURFACE_2, troughcolor=FIELD, focuscolor=ACCENT, font=ui_font())
@@ -792,7 +792,7 @@ class GlobalSettingsDialog(DialogBase):
     def _steam_note_set(self, text: str, bad: bool = False) -> None:
         try:
             self._steam_note.configure(text=text, fg=DANGER if bad else GOOD)
-        except Exception:  # окно уже закрыто
+        except tk.TclError:  # окно уже закрыто
             pass
 
     def _steam_saved(self, message: str) -> None:
@@ -845,7 +845,7 @@ class GlobalSettingsDialog(DialogBase):
         except queue.Empty:
             try:
                 self._steam_entry.after(80, self._poll_steam_check)
-            except Exception:  # окно уже закрыто
+            except tk.TclError:  # окно уже закрыто
                 pass
             return
         self._steam_busy = False
@@ -1219,27 +1219,16 @@ class StoreView:
         self._load()
 
     def _filters(self) -> dict[str, Any]:
-        tag = next((t for k, _l, t in self._store.TYPE_TAGS if k == self.type_var.get()), None)
         genres = [g for g, var in self._genre_vars.items() if var.get()]
-        period_index = self._period_labels().index(self.period_var.get())
-        days = self._store.PERIODS[period_index][2]
-        return {
-            "type_tag": tag,
-            "genres": genres,
-            "exclude_mature": bool(self.mature_var.get()),
-            "days": days,
-        }
+        period_key = self._store.PERIODS[self._period_labels().index(self.period_var.get())][0]
+        return self._store.build_filters(self.type_var.get(), genres, period_key, self.mature_var.get())
 
     def _load(self) -> None:
         key = self._store.api_key()
         if not key:
             self._clear()
-            self._empty("Нужен ключ Steam Web API",
-                        "Добавьте свой ключ в «Настройки → Steam» или нажмите «Ключ Steam» внизу. "
-                        "Получить его можно на steamcommunity.com/dev/apikey.")
-            self.status_var.set(
-                "Без ключа Steam Web API магазин недоступен. Добавьте ключ в «Настройки → Steam»."
-            )
+            self._empty(self._store.NEED_KEY_TITLE, self._store.NEED_KEY_HINT)
+            self.status_var.set(self._store.NEED_KEY_STATUS)
             return
         labels = [label for _k, label, _q in self._store.SORTS]
         sort = self._sort_keys[labels.index(self.sort_var.get())]
@@ -1258,12 +1247,7 @@ class StoreView:
             except self._store.StoreError as exc:
                 self._queue.put(("error", (request_id, str(exc))))
                 return
-            from .steam import discover as discover_steam
-
-            try:
-                installed = set(discover_steam().installed)
-            except Exception:
-                installed = set()
+            installed = self._store.installed_item_ids()
             self._queue.put(("items", (request_id, items, installed)))
             for item in items:
                 path = self._store.fetch_preview(item)
@@ -1409,15 +1393,9 @@ class StoreView:
         self._checker_running = True
 
         def check() -> None:
-            from .steam import discover as discover_steam
-
             while self._pending:
                 threading.Event().wait(self.INSTALL_CHECK_SECONDS)
-                try:
-                    installed = set(discover_steam().installed)
-                except Exception:
-                    continue
-                done = self._pending & installed
+                done = self._pending & self._store.installed_item_ids()
                 if done:
                     self._queue.put(("installed", done))
             self._checker_running = False
@@ -2187,7 +2165,7 @@ def _picker_choice() -> str:
         from .config import Config
 
         value = str(Config.load(create=False).data.get("ui", {}).get("picker", "auto")).lower()
-    except Exception:
+    except (OSError, ValueError):
         value = "auto"
     return value if value in ("gtk", "tk") else "auto"
 

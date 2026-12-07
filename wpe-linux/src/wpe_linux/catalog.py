@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
 
+from .errors import WpeError
 from . import steam as steam_mod
 
 
@@ -32,7 +33,7 @@ APPLICATION_SUFFIXES = {".exe", ".bat", ".cmd"}
 STICKY_SECONDS = 900.0
 
 
-class CatalogError(RuntimeError):
+class CatalogError(WpeError):
     pass
 
 

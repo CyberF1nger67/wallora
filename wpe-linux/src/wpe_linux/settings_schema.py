@@ -9,82 +9,51 @@ from __future__ import annotations
 
 from typing import Any
 
-SCALING_LABELS = [("fill", "Заполнить"), ("fit", "Вписать"), ("stretch", "Растянуть"), ("default", "По умолчанию")]
-CLAMP_LABELS = [("clamp", "Clamp"), ("border", "Border"), ("repeat", "Repeat")]
-HWDEC_LABELS = [("auto", "Авто"), ("no", "Выключено"), ("nvdec-copy", "NVDEC (copy)")]
-TEXTURE_QUALITY_LABELS = [("full", "Полное"), ("half", "Половина (1/2, экономия VRAM)"), ("quarter", "Четверть (1/4)")]
-TEXTURE_FILTER_LABELS = [("default", "Как в движке"), ("linear", "Линейная, без анизотропии"),
-                         ("nearest", "Ближайший пиксель (резко, как в пиксель-арте)")]
-LAYER_LABELS = [("auto", "Авто"), ("background", "Фон"), ("bottom", "Ниже окон"), ("top", "Выше окон"), ("overlay", "Поверх всего")]
-FULLSCREEN_LABELS = [
-    ("pause", "Пауза (память остаётся занятой)"),
-    ("unload", "Выгрузить (освободить видеопамять)"),
-    ("none", "Ничего не делать"),
-]
-BATTERY_LABELS = [
-    ("none", "Ничего не делать"),
-    ("limit_fps", "Снизить FPS"),
-    ("pause", "Поставить на паузу"),
-]
-WINDOW_LABELS = [
-    ("none", "Не реагировать"),
-    ("maximized", "Окно развёрнуто на весь монитор"),
-    ("any", "Любое открытое окно"),
-]
-BACKEND_LABELS = [
-    ("auto", "Авто"),
-    ("layer-shell", "Layer-shell (KWin, Niri, wlroots)"),
-    ("x11-desktop", "XWayland-окно (GNOME)"),
-    ("x11-root", "Чистый X11"),
+from .options import OPTIONS
+
+# Подписи полей и вариантов выбора берутся из реестра options.py.
+FIELD_LABELS: dict[str, str] = {name: option.label for name, option in OPTIONS.items()}
+CHOICE_LABELS: dict[str, list[tuple[str, str]]] = {
+    name: list(option.choice_labels) for name, option in OPTIONS.items() if option.kind == "choice"
+}
+
+# Разделы и порядок полей на странице настроек.
+LAYOUT: list[tuple[str, list[str]]] = [
+    ("Качество и память", ["render_scale", "transcode_video", "texture_quality", "texture_filter"]),
+    ("Воспроизведение", ["fps", "scaling", "clamping", "hwdec", "layer"]),
+    ("Звук", ["muted", "volume", "audio_reactive", "automute"]),
+    ("Интерактивность", ["interactive", "parallax", "particles"]),
+    ("Паузы", ["pause_on_fullscreen", "pause_on_window", "fullscreen_action", "fullscreen_pause_only_active"]),
+    ("Экономия ресурсов", ["battery_action", "battery_fps", "pause_on_lock", "pause_on_idle", "low_priority"]),
+    ("Система", ["backend", "desktop_icons", "kde_icons", "fullscreen_check"]),
 ]
 
-# (ключ, подпись, вид, параметры). Вид: int, bool, choice, text.
-GROUPS: list[tuple[str, list[tuple]]] = [
-    ("Качество и память", [
-        ("render_scale", "Масштаб рендера (меньше VRAM, мягче картинка)", "float", (0.25, 1.0, 0.05, False)),
-        ("transcode_video", "Перекодировать видео под разрешение монитора", "bool", None),
-        ("texture_quality", "Качество текстур", "choice", TEXTURE_QUALITY_LABELS),
-        ("texture_filter", "Фильтрация текстур (сглаживание)", "choice", TEXTURE_FILTER_LABELS),
-    ]),
-    ("Воспроизведение", [
-        ("fps", "Лимит FPS", "int", (1, 480)),
-        ("scaling", "Масштабирование", "choice", SCALING_LABELS),
-        ("clamping", "Края изображения", "choice", CLAMP_LABELS),
-        ("hwdec", "Аппаратное декодирование", "choice", HWDEC_LABELS),
-        ("layer", "Слой", "choice", LAYER_LABELS),
-    ]),
-    ("Звук", [
-        ("muted", "Без звука", "bool", None),
-        ("volume", "Громкость", "int", (0, 100)),
-        ("audio_reactive", "Реакция на звук", "bool", None),
-        ("automute", "Выключать звук, когда окно не активно", "bool", None),
-    ]),
-    ("Интерактивность", [
-        ("interactive", "Реакция на мышь", "bool", None),
-        ("parallax", "Параллакс", "bool", None),
-        ("particles", "Частицы", "bool", None),
-    ]),
-    ("Паузы", [
-        ("pause_on_fullscreen", "Реагировать на полноэкранные окна", "bool", None),
-        ("pause_on_window", "Пауза, когда открыто обычное окно (GNOME, Niri)", "choice", WINDOW_LABELS),
-        ("fullscreen_action", "Что делать при полноэкранном окне (фулскрин)", "choice", FULLSCREEN_LABELS),
-        ("fullscreen_pause_only_active", "Только на активном мониторе", "bool", None),
-    ]),
-    ("Экономия ресурсов", [
-        ("battery_action", "При работе от батареи", "choice", BATTERY_LABELS),
-        ("battery_fps", "FPS на батарее", "int", (1, 240)),
-        ("pause_on_lock", "Пауза, когда экран заблокирован", "bool", None),
-        ("pause_on_idle", "Пауза при простое, минут (0 — выключено)", "int", (0, 1440)),
-        ("low_priority", "Низкий приоритет процесса (меньше мешает играм и работе)", "bool", None),
-    ]),
-    ("Система", [
-        ("backend", "Бэкенд отображения", "choice", BACKEND_LABELS),
-        ("desktop_icons", "Значки на рабочем столе (включать расширение GNOME автоматически)", "bool", None),
-        ("kde_icons", "KDE: показывать значки рабочего стола поверх обоев (экспериментально)", "bool", None),
-        ("fullscreen_check", "Команда-детектор полноэкранного окна", "text", None),
-    ]),
-]
 
+def _build_groups() -> list[tuple[str, list[tuple]]]:
+    """Собирает GROUPS в прежнем виде: (ключ, подпись, вид, параметры)."""
+    groups: list[tuple[str, list[tuple]]] = []
+    for title, keys in LAYOUT:
+        rows: list[tuple] = []
+        for key in keys:
+            option = OPTIONS[key]
+            label = FIELD_LABELS[key]
+            if option.kind == "scale":
+                rows.append((key, label, "float", (option.lo, option.hi, 0.05, False)))
+            elif option.kind == "int":
+                rows.append((key, label, "int", (option.lo, option.hi)))
+            elif option.kind == "choice":
+                rows.append((key, label, "choice", CHOICE_LABELS[key]))
+            elif option.kind == "bool":
+                rows.append((key, label, "bool", None))
+            elif option.kind == "text":
+                rows.append((key, label, "text", None))
+            else:
+                raise ValueError(f"No form control for {key!r} ({option.kind})")
+        groups.append((title, rows))
+    return groups
+
+
+GROUPS: list[tuple[str, list[tuple]]] = _build_groups()
 
 MODE_LABELS = [
     ("performance", "Производительность"),

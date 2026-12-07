@@ -37,15 +37,6 @@ CHIP_COLUMN_W = (FILTER_W - 44) // 2  # две таблетки в ряд вну
 # когда появляется «Скачивается…», и кнопка «Скачать» съезжает вниз.
 STATUS_H = 18
 
-def _discover_installed() -> set[str]:
-    from .steam import discover as discover_steam
-
-    try:
-        return set(discover_steam().installed)
-    except Exception:
-        return set()
-
-
 class _Card:
     """Виджеты одной карточки Workshop и её состояние."""
 
@@ -296,16 +287,10 @@ class StoreView:
         self.reload()
 
     def _filters(self) -> dict[str, Any]:
-        tag = next((t for k, _l, t in store.TYPE_TAGS if k == self._type_key), None)
         genres = [g for g, button in self._genre_buttons.items() if button.get_active()]
         index = self.period.get_selected()
-        days = store.PERIODS[index][2] if index < len(store.PERIODS) else None
-        return {
-            "type_tag": tag,
-            "genres": genres,
-            "exclude_mature": bool(self.mature.get_active()),
-            "days": days,
-        }
+        period_key = store.PERIODS[index][0] if index < len(store.PERIODS) else "all"
+        return store.build_filters(self._type_key, genres, period_key, self.mature.get_active())
 
     # ----- данные -------------------------------------------------------
 
@@ -327,14 +312,8 @@ class StoreView:
         self._request_id += 1
         request_id = self._request_id
         if not key:
-            self._show_empty(
-                "Нужен ключ Steam Web API",
-                "Добавьте свой ключ в «Настройки → Steam» или нажмите «Ключ Steam» внизу. "
-                "Получить его можно на steamcommunity.com/dev/apikey.",
-            )
-            self.status.set_text(
-                "Без ключа Steam Web API магазин недоступен. Добавьте ключ в «Настройки → Steam»."
-            )
+            self._show_empty(store.NEED_KEY_TITLE, store.NEED_KEY_HINT)
+            self.status.set_text(store.NEED_KEY_STATUS)
             self._update_pager(0)
             return
 
@@ -348,7 +327,7 @@ class StoreView:
 
         def work() -> tuple[list[dict[str, Any]], set[str]]:
             items = store.fetch_page(key, search, sort, page, **filters)
-            return items, _discover_installed()
+            return items, store.installed_item_ids()
 
         def done(result, error) -> None:
             if request_id != self._request_id:
@@ -520,7 +499,7 @@ class StoreView:
             if finished:
                 self._on_installed()
 
-        run_background(_discover_installed, done)
+        run_background(store.installed_item_ids, done)
         return True
 
     # ----- ключ Steam ---------------------------------------------------

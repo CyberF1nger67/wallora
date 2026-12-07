@@ -101,7 +101,8 @@ class RenderersSurviveUpdatesTests(unittest.TestCase):
             daemon._refresh_steam = lambda *a, **k: False
             daemon._refresh_displays = lambda *a, **k: False
             daemon._sweep_strays = lambda *a, **k: None
-            daemon._battery_state = lambda: (False, False)
+            daemon.power = SimpleNamespace(update_battery=lambda: None, battery_limited=False)
+            daemon.windows = SimpleNamespace(levels={})
             daemon._system_paused = lambda: False
 
             def build_spec(wallpaper, *args, **kwargs):

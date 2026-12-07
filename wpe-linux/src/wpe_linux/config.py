@@ -65,183 +65,33 @@ DEFAULTS: dict[str, Any] = {
     "wallpapers": {},
 }
 
-# Settings that belong to a wallpaper itself, as in Wallpaper Engine: they
-# follow the wallpaper to whichever monitor it is shown on.
-WALLPAPER_KEYS = {
-    "fps",
-    "scaling",
-    "clamping",
-    "hwdec",
-    "volume",
-    "muted",
-    "audio_reactive",
-    "automute",
-    "interactive",
-    "parallax",
-    "particles",
-    "pause_on_fullscreen",
-    "fullscreen_pause_only_active",
-    "fullscreen_action",
-    "layer",
-    "properties",
-}
-
-CHOICES = {
-    "scaling": {"fill", "fit", "stretch", "default"},
-    "clamping": {"clamp", "border", "repeat"},
-    "hwdec": {"auto", "no", "nvdec-copy"},
-    "texture_quality": {"full", "half", "quarter"},
-    "texture_filter": {"default", "linear", "nearest"},
-    "layer": {"auto", "background", "bottom", "top", "overlay"},
-    "fullscreen_action": {"pause", "unload", "none"},
-    "backend": {"auto", "layer-shell", "x11-desktop", "x11-root"},
-    "battery_action": {"none", "pause", "limit_fps"},
-    "pause_on_window": {"none", "maximized", "any"},
-}
-
-def _to_bool(value: Any) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() in {"1", "true", "yes", "on"}
-    return bool(value)
-
-# Global settings edited from the picker's "Общие настройки" window.
-GLOBAL_EXTRA_KEYS = {
-    "pause_on_battery",
-    "battery_action",
-    "battery_fps",
-    "pause_on_lock",
-    "pause_on_idle",
-    "low_priority",
-    "pause_on_window",
-    "kde_icons",
-    "desktop_icons",
-    "backend",
-    "fullscreen_check",
-    "render_scale",
-    "transcode_video",
-    "texture_quality",
-    "texture_filter",
-}
-GLOBAL_KEYS = (WALLPAPER_KEYS - {"properties"}) | GLOBAL_EXTRA_KEYS
-
-_WALLPAPER_BOOL_KEYS = {
-    "muted",
-    "audio_reactive",
-    "automute",
-    "interactive",
-    "parallax",
-    "particles",
-    "pause_on_fullscreen",
-    "fullscreen_pause_only_active",
-}
-
-
-def _coerce_render_scale(value: Any) -> float:
-    scale = float(value)
-    if not 0.25 <= scale <= 1.0:
-        raise ValueError("render_scale must be between 0.25 and 1.0")
-    return round(scale, 3)
+# Setting key sets, choices and validation come from the registry in options.py.
+from .options import (  # noqa: E402  (re-exported for existing callers)
+    BOOLEAN_KEYS,
+    CHOICES,
+    DISPLAY_OVERRIDES,
+    GLOBAL_EXTRA_KEYS,
+    GLOBAL_KEYS,
+    OPTIONS,
+    WALLPAPER_KEYS,
+    coerce_option,
+    to_bool as _to_bool,
+)
 
 
 def coerce_global_value(key: str, value: Any) -> Any:
     """Validate one global setting (engine-wide, applies to every wallpaper)."""
-    if key == "render_scale":
-        return _coerce_render_scale(value)
-    if key in WALLPAPER_KEYS and key != "properties":
-        return coerce_wallpaper_value(key, value)
-    if key in {"pause_on_battery", "desktop_icons", "pause_on_lock", "low_priority", "kde_icons", "transcode_video"}:
-        return _to_bool(value)
-    if key == "battery_fps":
-        return max(1, min(240, int(value)))
-    if key == "pause_on_idle":
-        return max(0, min(1440, int(value)))
-    if key in {"battery_action", "pause_on_window", "texture_quality", "texture_filter"}:
-        text = str(value)
-        if text not in CHOICES[key]:
-            raise ValueError(f"{key} must be one of " + ", ".join(sorted(CHOICES[key])))
-        return text
-    if key == "backend":
-        text = str(value)
-        if text not in CHOICES["backend"]:
-            raise ValueError("backend must be one of " + ", ".join(sorted(CHOICES["backend"])))
-        return text
-    if key == "fullscreen_check":
-        return str(value or "").strip()
-    raise ValueError(f"Unknown setting {key!r}")
+    if key not in GLOBAL_KEYS:
+        raise ValueError(f"Unknown setting {key!r}")
+    return coerce_option(OPTIONS[key], value)
 
 
 def coerce_wallpaper_value(key: str, value: Any) -> Any:
     """Validate one per-wallpaper setting and convert it to its stored type."""
     if key not in WALLPAPER_KEYS:
         raise ValueError(f"Unknown wallpaper setting {key!r}")
-    if key == "fps":
-        return max(1, min(480, int(value)))
-    if key == "volume":
-        return max(0, min(100, int(value)))
-    if key == "render_scale":
-        scale = float(value)
-        if not 0.25 <= scale <= 1.0:
-            raise ValueError("render_scale must be between 0.25 and 1.0")
-        return round(scale, 3)
-    if key in _WALLPAPER_BOOL_KEYS:
-        return _to_bool(value)
-    if key in CHOICES:
-        text = str(value)
-        if text not in CHOICES[key]:
-            raise ValueError(f"{key} must be one of {', '.join(sorted(CHOICES[key]))}")
-        return text
-    if key == "properties":
-        if not isinstance(value, dict):
-            raise ValueError("properties must be an object")
-        result: dict[str, Any] = {}
-        for prop, item in value.items():
-            if isinstance(item, (bool, int, float)):
-                result[str(prop)] = item
-            elif item is not None:
-                result[str(prop)] = str(item)
-        return result
-    raise ValueError(f"Unsupported setting {key!r}")
+    return coerce_option(OPTIONS[key], value)
 
-
-DISPLAY_OVERRIDES = {
-    "fps",
-    "scaling",
-    "clamping",
-    "volume",
-    "muted",
-    "audio_reactive",
-    "automute",
-    "hwdec",
-    "pause_on_fullscreen",
-    "fullscreen_pause_only_active",
-    "fullscreen_action",
-    "pause_on_battery",
-    "interactive",
-    "parallax",
-    "particles",
-    "layer",
-    "properties",
-    "enabled",
-    "extra_args",
-    "env",
-}
-
-BOOLEAN_KEYS = {
-    "muted",
-    "transcode_video",
-    "audio_reactive",
-    "automute",
-    "pause_on_fullscreen",
-    "fullscreen_pause_only_active",
-    "pause_on_battery",
-    "pause_on_lock",
-    "low_priority",
-    "kde_icons",
-    "interactive",
-    "parallax",
-    "particles",
-    "enabled",
-}
 
 PRESETS = {
     "performance": {

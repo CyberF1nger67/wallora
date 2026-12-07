@@ -11,6 +11,7 @@ from unittest import mock
 
 from wpe_linux import foreground, kwin_bridge
 from wpe_linux.daemon import Daemon
+from wpe_linux.fullscreen import WindowWatcher
 from wpe_linux.engine import Session
 
 KDE = Session(session_type="wayland", desktop="KDE", wayland=True, x11=False, display=None)
@@ -115,22 +116,23 @@ class DaemonKDETests(unittest.TestCase):
     def _daemon(self, session, bridge, displays=("DP-1",)):
         daemon = Daemon.__new__(Daemon)
         daemon.displays = [SimpleNamespace(name=name) for name in displays]
-        daemon._kwin = bridge
-        daemon._niri_watch = None
+        daemon.windows = WindowWatcher(lambda: daemon.config, lambda: daemon.displays, lambda: None)
+        daemon.windows._kwin = bridge
+        daemon.windows._niri_watch = None
         return daemon
 
     def test_kde_uses_bridge_levels_not_gnome_service(self):
         bridge = SimpleNamespace(running=True)
         daemon = self._daemon(KDE, bridge)
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=KDE), \
-             mock.patch.object(daemon, "_run_text", side_effect=AssertionError("gdbus must not be used")), \
+        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE), \
+             mock.patch("wpe_linux.fullscreen.run_text", side_effect=AssertionError("gdbus must not be used")), \
              mock.patch("wpe_linux.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
-            self.assertEqual(daemon._query_windows(), {"DP-1": "fullscreen"})
+            self.assertEqual(daemon.windows.query_windows(), {"DP-1": "fullscreen"})
 
     def test_kde_without_running_bridge_reports_unknown(self):
         daemon = self._daemon(KDE, None)
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=KDE):
-            self.assertIsNone(daemon._query_windows())
+        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE):
+            self.assertIsNone(daemon.windows.query_windows())
 
     def test_fullscreen_on_kde_pauses_or_unloads_the_monitor(self):
         daemon = self._daemon(KDE, SimpleNamespace(running=True))
@@ -140,13 +142,13 @@ class DaemonKDETests(unittest.TestCase):
             effective=lambda name: settings,
             assignment=lambda name: "wallpaper",
         )
-        daemon._fullscreen = {}
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=KDE), \
+        daemon.windows.levels = {}
+        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE), \
              mock.patch("wpe_linux.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
-            changed = daemon._refresh_fullscreen()
+            changed = daemon.windows.refresh()
         self.assertTrue(changed)
-        self.assertEqual(daemon._fullscreen, {"DP-1": "fullscreen"})
-        self.assertEqual(Daemon._level_action(settings, daemon._fullscreen["DP-1"]), "unload")
+        self.assertEqual(daemon.windows.levels, {"DP-1": "fullscreen"})
+        self.assertEqual(WindowWatcher.level_action(settings, daemon.windows.levels["DP-1"]), "unload")
 
 
 if __name__ == "__main__":
