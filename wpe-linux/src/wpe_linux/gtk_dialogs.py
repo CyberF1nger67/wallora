@@ -1,0 +1,463 @@
+"""Диалоги GTK 4: ключ Steam, общие настройки, просмотр, ссылка Workshop.
+
+Каждое окно строится из тех же запросов к демону и к workshop_store, что и Tk-версия
+(picker.py), поэтому поведение совпадает. Тяжёлые операции идут через run_background.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from . import theme
+from . import workshop_store as store
+from .gtk_common import (
+    Gdk,
+    dropdown_from_strings,
+    Gio,
+    Gtk,
+    hairline,
+    make_button,
+    muted_label,
+    run_background,
+)
+
+
+class SteamKeyBox(Gtk.Box):
+    """Поле ключа Steam Web API и кнопки: сохранить, проверить, удалить.
+
+    Ключ вводится в поле с маской (PasswordEntry): его нельзя подсмотреть на экране.
+    on_changed вызывается после сохранения или удаления ключа.
+    """
+
+    def __init__(self, on_changed: Callable[[], None] | None = None) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self._on_changed = on_changed
+        self._busy = False
+
+        title = Gtk.Label(label="Ключ Steam Web API", xalign=0)
+        title.add_css_class("heading")
+        self.append(title)
+        hint = muted_label(
+            "Нужен, чтобы в приложении работал магазин Workshop. Ключ бесплатный и привязан "
+            "к вашему аккаунту Steam: получите его на steamcommunity.com/dev/apikey, войдя "
+            "в Steam. Ключ хранится только на этом компьютере.",
+            wrap=True,
+        )
+        hint.set_margin_top(4)
+        hint.set_margin_bottom(14)
+        self.append(hint)
+
+        self.state = muted_label("", wrap=True)
+        self.state.set_margin_bottom(14)
+        self.append(self.state)
+
+        caption = muted_label("Новый ключ")
+        caption.set_margin_bottom(6)
+        self.append(caption)
+        self.entry = Gtk.PasswordEntry()
+        self.entry.set_show_peek_icon(True)
+        self.entry.set_size_request(470, theme.CONTROL_H)
+        self.entry.connect("activate", lambda _e: self.save())
+        self.append(self.entry)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
+        row.set_margin_top(14)
+        save = make_button("Сохранить", "primary")
+        save.connect("clicked", lambda _b: self.save())
+        check = make_button("Проверить")
+        check.connect("clicked", lambda _b: self.check())
+        get = make_button("Получить ключ", "ghost")
+        get.connect("clicked", lambda _b: _open_url(store.API_KEY_URL))
+        self.remove_button = make_button("Удалить", "danger")
+        self.remove_button.connect("clicked", lambda _b: self.remove())
+        for button in (save, check, get):
+            row.append(button)
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        row.append(spacer)
+        row.append(self.remove_button)
+        self.append(row)
+
+        self.note = muted_label("", wrap=True)
+        self.note.set_margin_top(12)
+        self.append(self.note)
+        self.refresh_state()
+
+    # ----- состояние ----------------------------------------------------
+
+    def refresh_state(self) -> None:
+        if store.key_from_environment():
+            text, css = "Сейчас действует ключ из переменной WPE_STEAM_API_KEY. Он важнее ключа, сохранённого здесь.", "muted"
+        else:
+            hint = store.key_hint()
+            if hint:
+                text, css = f"Ключ сохранён: •••• {hint}", "good"
+            elif store.has_saved_key():
+                text, css = "Сохранённый файл с ключом повреждён. Введите ключ заново.", "danger"
+            else:
+                text, css = "Ключ не задан. Без него магазин Workshop не работает.", "muted"
+        self._set_note(self.state, text, css)
+        self.remove_button.set_visible(store.has_saved_key())
+
+    def _set_note(self, label: Gtk.Label, text: str, css: str) -> None:
+        label.set_text(text)
+        for name in ("good", "danger", "muted", "accent"):
+            label.remove_css_class(name)
+        label.add_css_class(css)
+
+    def show_note(self, text: str, bad: bool = False) -> None:
+        self._set_note(self.note, text, "danger" if bad else "good")
+
+    # ----- действия -----------------------------------------------------
+
+    def _changed(self, message: str) -> None:
+        self.entry.set_text("")
+        self.refresh_state()
+        self.show_note(message)
+        if self._on_changed is not None:
+            self._on_changed()
+
+    def save(self) -> None:
+        try:
+            store.save_api_key(self.entry.get_text())
+        except store.StoreError as exc:
+            self.show_note(str(exc), bad=True)
+            return
+        except OSError as exc:
+            self.show_note(f"Не удалось сохранить ключ: {exc}", bad=True)
+            return
+        self._changed("Ключ сохранён. Магазин Workshop обновится.")
+
+    def remove(self) -> None:
+        store.delete_api_key()
+        self._changed("Сохранённый ключ удалён.")
+
+    def check(self) -> None:
+        if self._busy:
+            return
+        typed = self.entry.get_text().strip()
+        if not typed and not store.api_key():
+            self.show_note("Сначала вставьте ключ.", bad=True)
+            return
+        self._busy = True
+        self.show_note("Проверяю ключ…")
+
+        def work() -> tuple[bool, str]:
+            try:
+                store.verify_api_key(typed or None)
+            except store.StoreError as exc:
+                return False, str(exc)
+            return True, "Ключ работает: Steam принял запрос."
+
+        def done(result, error) -> None:
+            self._busy = False
+            if error is not None:
+                self.show_note(error, bad=True)
+                return
+            ok, message = result
+            self.show_note(message, bad=not ok)
+
+        run_background(work, done)
+
+
+def _open_url(url: str) -> None:
+    try:
+        Gio.AppInfo.launch_default_for_uri(url, None)
+    except Exception:  # нет обработчика ссылок — пользователь скопирует адрес сам
+        pass
+
+
+def _dialog_window(parent_widget, title: str, subtitle: str, width: int, height: int):
+    """Общая рамка окна: заголовок, подзаголовок, разделитель. Возвращает (окно, тело)."""
+    window = Gtk.Window(title=title)
+    window.add_css_class("dialog")
+    window.set_modal(True)
+    window.set_default_size(width, height)
+    root = parent_widget.get_root() if parent_widget is not None else None
+    if isinstance(root, Gtk.Window):
+        window.set_transient_for(root)
+    window.set_resizable(True)
+
+    body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    header.set_margin_start(28)
+    header.set_margin_end(20)
+    header.set_margin_top(20)
+    header.set_margin_bottom(20)
+    titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+    head = Gtk.Label(label=title, xalign=0)
+    head.add_css_class("brand")
+    titles.append(head)
+    if subtitle:
+        titles.append(muted_label(subtitle))
+    titles.set_hexpand(True)
+    header.append(titles)
+    close = make_button("", "ghost", icon="window-close-symbolic")
+    close.connect("clicked", lambda _b: window.close())
+    header.append(close)
+    body.append(header)
+    body.append(hairline())
+    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    content.set_vexpand(True)
+    body.append(content)
+    window.set_child(body)
+    return window, content
+
+
+def open_key_window(parent_widget, on_changed: Callable[[], None]) -> None:
+    """Окно «Ключ Steam» из магазина: после сохранения закрывается и обновляет каталог."""
+    window, content = _dialog_window(parent_widget, "Ключ Steam Web API", "", 560, 420)
+
+    def changed() -> None:
+        window.close()
+        on_changed()
+
+    box = SteamKeyBox(on_changed=changed)
+    box.set_margin_start(28)
+    box.set_margin_end(28)
+    box.set_margin_bottom(24)
+    content.append(box)
+    window.present()
+    box.entry.grab_focus()
+
+
+def hairline_v() -> Gtk.Widget:
+    line = Gtk.Box()
+    line.add_css_class("hairline")
+    line.set_size_request(1, -1)
+    return line
+
+
+# ----- общие настройки ------------------------------------------------------
+
+class GlobalSettingsWindow:
+    """Общие настройки: разделы слева, поля справа. Сохранение — set-global.
+
+    Порт GlobalSettingsDialog из picker.py. Режим производительности подставляет
+    значения пресета в поля; ручная правка полей переключает режим на «Свой».
+    """
+
+    def __init__(self, parent_widget, request: Callable[..., dict], current: dict,
+                 on_saved: Callable[[dict], None], on_steam_key: Callable[[], None] | None = None) -> None:
+        from .gtk_forms import GtkFieldForm
+        from .settings_schema import GROUPS, MODE_HINTS, MODE_LABELS, SETTINGS_NOTE, STEAM_NOTE, STEAM_PAGE, detect_mode
+
+        self._request = request
+        self._on_saved = on_saved
+        self._form = GtkFieldForm(stacked=False)
+        self._mode_codes = [code for code, _label in MODE_LABELS]
+        self._hints = MODE_HINTS
+
+        self.window, content = _dialog_window(parent_widget, "Настройки",
+                                              "Общие параметры для всех обоев", 880, 640)
+        self.window.set_size_request(820, 540)
+        key = Gtk.EventControllerKey()
+        key.connect("key-pressed", self._on_key)
+        self.window.add_controller(key)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        body.set_vexpand(True)
+        rail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        rail.add_css_class("rail")
+        rail.set_size_request(220, -1)
+        rail_head = Gtk.Label(label="РАЗДЕЛЫ", xalign=0)
+        rail_head.add_css_class("section")
+        rail_head.set_margin_start(18)
+        rail_head.set_margin_top(18)
+        rail_head.set_margin_bottom(10)
+        rail.append(rail_head)
+
+        self._stack = Gtk.Stack()
+        self._stack.set_hexpand(True)
+        self._stack.set_vexpand(True)
+        self._nav = Gtk.ListBox()
+        self._nav.add_css_class("nav")
+        self._nav.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self._nav.connect("row-selected", self._on_row_selected)
+        self._pages: dict[str, str] = {}
+
+        pages = [("mode", "Режим")] + [(title, title) for title, _rows in GROUPS] + [(STEAM_PAGE, "Steam")]
+        for name, label in pages:
+            row = Gtk.ListBoxRow()
+            row.page = name  # type: ignore[attr-defined]
+            row.set_child(Gtk.Label(label=label, xalign=0))
+            self._nav.append(row)
+            self._pages[name] = label
+        rail.append(self._nav)
+        body.append(rail)
+        body.append(hairline_v())
+
+        # страницы справа
+        self._mode_dropdown = dropdown_from_strings([label for _c, label in MODE_LABELS])
+        self._mode_dropdown.set_size_request(260, theme.CONTROL_H)
+        self._mode_hint = muted_label("", wrap=True)
+        self._mode_hint.set_max_width_chars(60)
+        mode_box = self._page_box("Режим", SETTINGS_NOTE)
+        mode_title = Gtk.Label(label="Режим производительности", xalign=0)
+        mode_title.add_css_class("heading")
+        mode_box.append(mode_title)
+        mode_box.append(self._mode_dropdown)
+        self._mode_hint.set_margin_top(14)
+        mode_box.append(self._mode_hint)
+        self._stack.add_named(self._scroll(mode_box), "mode")
+
+        for title, rows in GROUPS:
+            box = self._page_box(title, SETTINGS_NOTE)
+            for key_name, label, kind, extra in rows:
+                self._form.add(box, key_name, label, kind, extra, current.get(key_name))
+            self._stack.add_named(self._scroll(box), title)
+
+        steam_box = self._page_box("Steam", STEAM_NOTE)
+        steam_box.append(SteamKeyBox(on_changed=on_steam_key))
+        self._stack.add_named(self._scroll(steam_box), STEAM_PAGE)
+
+        mode = detect_mode(current)
+        self._mode_dropdown.set_selected(self._mode_codes.index(mode))
+        self._mode_hint.set_text(MODE_HINTS[mode])
+        self._mode_dropdown.connect("notify::selected", self._on_mode_selected)
+
+        body.append(self._stack)
+        content.append(body)
+        content.append(hairline())
+        content.append(self._footer())
+
+        self._nav.select_row(self._nav.get_row_at_index(0))
+
+    # ----- страницы -----------------------------------------------------
+
+    def _page_box(self, title: str, note: str) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.set_margin_start(28)
+        box.set_margin_end(28)
+        box.set_margin_top(4)
+        box.set_margin_bottom(12)
+        head = Gtk.Label(label=title, xalign=0)
+        head.add_css_class("heading")
+        head.set_margin_top(18)
+        box.append(head)
+        box.append(muted_label(note, wrap=True))
+        return box
+
+    def _scroll(self, child: Gtk.Widget) -> Gtk.ScrolledWindow:
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll.set_vexpand(True)
+        scroll.set_hexpand(True)
+        scroll.set_child(child)
+        return scroll
+
+    def _footer(self) -> Gtk.Widget:
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
+        bar.set_margin_start(28)
+        bar.set_margin_end(28)
+        bar.set_margin_top(14)
+        bar.set_margin_bottom(14)
+        self._error = muted_label("", wrap=True)
+        self._error.set_hexpand(True)
+        bar.append(self._error)
+        cancel = make_button("Отмена")
+        cancel.connect("clicked", lambda _b: self.window.close())
+        save = make_button("Сохранить", "primary")
+        save.connect("clicked", lambda _b: self.save())
+        bar.append(cancel)
+        bar.append(save)
+        return bar
+
+    # ----- события ------------------------------------------------------
+
+    def _on_key(self, _ctrl, keyval, _code, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.window.close()
+            return True
+        return False
+
+    def _on_row_selected(self, _listbox, row) -> None:
+        if row is not None:
+            self._stack.set_visible_child_name(row.page)  # type: ignore[attr-defined]
+
+    def _on_mode_selected(self, _dropdown, _param) -> None:
+        from .config import PRESETS
+
+        index = self._mode_dropdown.get_selected()
+        mode = self._mode_codes[index] if index < len(self._mode_codes) else "custom"
+        self._mode_hint.set_text(self._hints.get(mode, ""))
+        for key_name, value in PRESETS.get(mode, {}).items():
+            self._form.set_value(key_name, value)
+
+    def save(self) -> None:
+        try:
+            values = self._form.values()
+        except ValueError as exc:
+            self._error.set_text(f"Проверьте значения: {exc}")
+            return
+        try:
+            result = self._request("set-global", values=values)
+        except SystemExit as exc:
+            self._error.set_text(str(exc) or "Не удалось сохранить")
+            return
+        self.window.close()
+        self._on_saved(result)
+
+
+# ----- скачать по ссылке ----------------------------------------------------
+
+def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Window:
+    """Окно «Скачать обои»: вставьте ссылку Workshop или id; Enter или «Добавить» — отправить.
+
+    Порт PromptDialog из picker.py. on_submit получает непустой текст; сам запрос
+    к Steam выполняет вызывающая сторона в фоне.
+    """
+    window, content = _dialog_window(parent_widget, "Скачать обои",
+                                     "Вставьте ссылку на страницу Workshop или её id.", 520, 260)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    box.set_margin_start(28)
+    box.set_margin_end(28)
+    box.set_margin_bottom(22)
+    entry = Gtk.Entry()
+    entry.set_placeholder_text("https://steamcommunity.com/sharedfiles/filedetails/?id=…")
+    entry.set_size_request(-1, theme.CONTROL_H)
+    box.append(entry)
+    note = muted_label("", wrap=True)
+    note.set_margin_top(8)
+    box.append(note)
+
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
+    row.set_margin_top(16)
+    spacer = Gtk.Box()
+    spacer.set_hexpand(True)
+    row.append(spacer)
+    cancel = make_button("Отмена")
+    cancel.connect("clicked", lambda _b: window.close())
+    add = make_button("Добавить", "primary")
+    row.append(cancel)
+    row.append(add)
+    box.append(row)
+    content.append(box)
+
+    def submit(*_args) -> None:
+        text = entry.get_text().strip()
+        if not text:
+            note.set_text("Вставьте ссылку или id.")
+            note.add_css_class("danger")
+            return
+        window.close()
+        on_submit(text)
+
+    add.connect("clicked", submit)
+    entry.connect("activate", submit)
+    key = Gtk.EventControllerKey()
+
+    def on_key(_c, keyval, _code, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            window.close()
+            return True
+        return False
+
+    key.connect("key-pressed", on_key)
+    window.add_controller(key)
+    # Доступ для тестов и для вызывающей стороны: текст поля и отправка.
+    window.entry = entry  # type: ignore[attr-defined]
+    window.note = note  # type: ignore[attr-defined]
+    window.submit = submit  # type: ignore[attr-defined]
+    window.present()
+    entry.grab_focus()
+    return window

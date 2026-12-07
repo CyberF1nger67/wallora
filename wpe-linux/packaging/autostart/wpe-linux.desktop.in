@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpaper Engine for Linux
+Comment=Restore Wallpaper Engine assignments at login
+Exec=@WPE_BIN@ daemon --foreground
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-KDE-autostart-after=panel
+OnlyShowIn=GNOME;KDE;sway;niri;Hyprland;

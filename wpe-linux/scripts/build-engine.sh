@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+#
+# Build the linux-wallpaperengine renderer and install it under
+# ~/.local/opt/wpe-linux/engine.
+#
+# The default mode builds inside a Fedora container, which keeps the host
+# clean and makes the build reproducible.  Pass --native to build with the
+# host toolchain instead.
+#
+# Usage:
+#   ./scripts/build-engine.sh                  # container build (Fedora host)
+#   ./scripts/build-engine.sh --native         # host build
+#   ./scripts/build-engine.sh --source DIR     # use an existing checkout
+#   ./scripts/build-engine.sh --ref HASH       # pin another upstream commit
+#   ./scripts/build-engine.sh --prefix DIR     # install somewhere else
+#
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+UPSTREAM="https://github.com/Almamu/linux-wallpaperengine.git"
+# Tested upstream revision (2026-10-30).  Update deliberately.
+DEFAULT_REF="${WPE_ENGINE_REF:-a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe}"
+FEDORA_VERSION="${WPE_FEDORA_VERSION:-$(rpm -E %fedora 2>/dev/null || echo 45)}"
+IMAGE="${WPE_BUILD_IMAGE:-wpe-linux-build:${FEDORA_VERSION}}"
+SOURCE="${WPE_ENGINE_SRC:-$ROOT/vendor/linux-wallpaperengine}"
+PREFIX="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
+REF="$DEFAULT_REF"
+MODE="container"
+JOBS="$(nproc 2>/dev/null || echo 4)"
+INSTALL=1
+CLEAN=0
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --native) MODE="native" ;;
+        --container) MODE="container" ;;
+        --source) SOURCE="$2"; shift ;;
+        --ref) REF="$2"; shift ;;
+        --prefix) PREFIX="$2"; shift ;;
+        --jobs|-j) JOBS="$2"; shift ;;
+        --no-install) INSTALL=0 ;;
+        --clean) CLEAN=1 ;;
+        --help|-h)
+            sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m warning:\033[0m %s\n' "$*" >&2; }
+
+need() {
+    command -v "$1" >/dev/null 2>&1 || { echo "Missing required command: $1" >&2; exit 1; }
+}
+
+prepare_source() {
+    if [[ -d "$SOURCE/.git" ]]; then
+        say "Using existing checkout: $SOURCE"
+        if [[ "$REF" != "HEAD" ]]; then
+            git -C "$SOURCE" fetch --tags --quiet origin || true
+            git -C "$SOURCE" checkout --quiet "$REF" || {
+                warn "Cannot check out $REF; staying on $(git -C "$SOURCE" rev-parse --short HEAD)"
+            }
+        fi
+    else
+        need git
+        say "Cloning linux-wallpaperengine into $SOURCE"
+        mkdir -p "$(dirname "$SOURCE")"
+        git clone --quiet "$UPSTREAM" "$SOURCE"
+        git -C "$SOURCE" checkout --quiet "$REF" 2>/dev/null || warn "Cannot check out $REF; using default branch"
+    fi
+    if [[ -f "$SOURCE/.gitmodules" ]]; then
+        git -C "$SOURCE" submodule update --init --recursive --quiet || warn "Submodule update failed"
+    fi
+}
+
+build_native() {
+    need cmake
+    need gcc
+    need g++
+    say "Configuring native build"
+    if [[ "$CLEAN" == "1" ]]; then rm -rf "$SOURCE/build"; fi
+    cmake -S "$SOURCE" -B "$SOURCE/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+    say "Building with $JOBS jobs"
+    cmake --build "$SOURCE/build" -j "$JOBS"
+}
+
+build_container() {
+    if command -v podman >/dev/null 2>&1; then
+        RUNTIME="podman"
+    elif command -v docker >/dev/null 2>&1; then
+        RUNTIME="docker"
+    else
+        echo "Neither podman nor docker is available. Install one or use --native." >&2
+        exit 1
+    fi
+
+    if ! $RUNTIME image exists "$IMAGE" >/dev/null 2>&1; then
+        say "Building build environment image $IMAGE (this downloads CEF later)"
+        $RUNTIME build -t "$IMAGE" -f "$ROOT/packaging/container/Containerfile" "$ROOT/packaging/container"
+    fi
+
+    local user_args=()
+    if [[ "$RUNTIME" == "podman" ]] && [[ "$(id -u)" != "0" ]]; then
+        user_args=(--userns=keep-id --security-opt label=disable)
+    fi
+
+    say "Configuring and building inside $RUNTIME"
+    if [[ "$CLEAN" == "1" ]]; then rm -rf "$SOURCE/build"; fi
+    $RUNTIME run --rm -i "${user_args[@]}" \
+        -v "$SOURCE":/work:Z \
+        -w /work \
+        -e "CMAKE_BUILD_PARALLEL_LEVEL=$JOBS" \
+        "$IMAGE" \
+        bash -lc '
+            set -euo pipefail
+            if [ ! -f build/CMakeCache.txt ]; then
+                cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+            fi
+            cmake --build build -j"${CMAKE_BUILD_PARALLEL_LEVEL}"
+        '
+}
+
+install_engine() {
+    local output="$SOURCE/build/output"
+    local libdir="$SOURCE/build/lib"
+    if [[ ! -x "$output/linux-wallpaperengine" ]]; then
+        echo "Build did not produce $output/linux-wallpaperengine" >&2
+        exit 1
+    fi
+    if [[ ! -f "$output/libcef.so" ]]; then
+        warn "build/output/libcef.so is missing; web wallpapers will not work"
+    fi
+    say "Installing renderer to $PREFIX"
+    mkdir -p "$PREFIX"
+    cp -a "$output/." "$PREFIX/"
+    # kissfft is linked with an absolute build runpath, so ship it next to the
+    # binary and prepend the directory to LD_LIBRARY_PATH (done by wpe-linux).
+    if [[ -d "$libdir" ]]; then
+        cp -a "$libdir"/libkissfft* "$PREFIX/" 2>/dev/null || true
+    fi
+    chmod +x "$PREFIX/linux-wallpaperengine" 2>/dev/null || true
+    # Drop the absolute build runpath from the wrapper if patchelf exists;
+    # LD_LIBRARY_PATH is the portable fallback.
+    if command -v patchelf >/dev/null 2>&1; then
+        patchelf --set-rpath '$ORIGIN' "$PREFIX/linux-wallpaperengine" 2>/dev/null || true
+        patchelf --set-rpath '$ORIGIN' "$PREFIX/liblinux-wallpaperengine-lib.so" 2>/dev/null || true
+    fi
+    say "Renderer installed: $PREFIX/linux-wallpaperengine"
+}
+
+prepare_source
+if [[ "$MODE" == "native" ]]; then
+    build_native
+else
+    build_container
+fi
+if [[ "$INSTALL" == "1" ]]; then
+    install_engine
+fi
+
+say "Done."
+say "Set engine.binary in ~/.config/wpe-linux/config.json only if auto-detection fails."
