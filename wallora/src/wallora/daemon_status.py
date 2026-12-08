@@ -17,33 +17,36 @@ from .fullscreen import WindowWatcher
 LOG = logging.getLogger("wallora.daemon")
 
 
-class StatusMixin:
-    """Mixin: methods are mixed into Daemon, so self.* is the daemon state."""
+class StatusService:
+    """Service: methods run on the daemon core, held as self.core."""
+
+    def __init__(self, core) -> None:
+        self.core = core
 
     def status(self) -> dict:
-        with self.lock:
-            for process in self.processes.values():
+        with self.core.lock:
+            for process in self.core.processes.values():
                 process.poll()
             display_status = []
-            for display in self.displays:
+            for display in self.core.displays:
                 name = display.name
-                process = self.processes.get(name)
-                ref = self.config.assignment(name)
-                entry = self.catalog.by_ref.get(ref) if ref else None
+                process = self.core.processes.get(name)
+                ref = self.core.config.assignment(name)
+                entry = self.core.catalog.by_ref.get(ref) if ref else None
                 if entry is None and ref:
                     try:
-                        entry = self.catalog.resolve(ref)
+                        entry = self.core.catalog.resolve(ref)
                     except CatalogError:
                         entry = None
-                settings = self.config.effective(name)
-                level = self.windows.levels.get(name, "none")
+                settings = self.core.config.effective(name)
+                level = self.core.windows.levels.get(name, "none")
                 display_status.append(
                     {
                         "display": display.to_dict(),
                         "assignment": ref,
                         "wallpaper": entry.to_dict() if entry else None,
                         "process": process.status() if process else None,
-                        "error": self.errors.get(name),
+                        "error": self.core.errors.get(name),
                         # Why the wallpaper is or is not running: what the window
                         # detector sees and what the settings say to do about it.
                         "window": {
@@ -56,7 +59,7 @@ class StatusMixin:
                     }
                 )
             try:
-                resolved = engine_mod.resolve_engine(self.config, self.steam)
+                resolved = engine_mod.resolve_engine(self.core.config, self.core.steam)
                 engine_status = {
                     "binary": str(resolved.binary),
                     "assets": str(resolved.assets),
@@ -65,42 +68,42 @@ class StatusMixin:
             except EngineError as exc:
                 engine_status = {"binary": None, "assets": None, "warnings": [str(exc)]}
             try:
-                backend = engine_mod.choose_backend(requested=self.config.engine.get("backend", "auto"))
+                backend = engine_mod.choose_backend(requested=self.core.config.engine.get("backend", "auto"))
             except EngineError as exc:
                 backend = f"error: {exc}"
             return {
                 "version": __version__,
                 "pid": os.getpid(),
-                "uptime": round(time.time() - self.started_at, 1),
-                "config": str(self.config_path),
+                "uptime": round(time.time() - self.core.started_at, 1),
+                "config": str(self.core.config_path),
                 "socket": str(paths.socket_file()),
                 "session": engine_mod.detect_session().__dict__,
                 "backend": backend,
-                "paused": self._global_paused,
-                "battery_paused": self.power.battery_paused,
-                "battery_fps_limited": self.power.battery_limited,
-                "screen_locked": self.power.locked,
-                "user_idle": self.power.idle,
-                "fullscreen": dict(self.windows.levels),
+                "paused": self.core._global_paused,
+                "battery_paused": self.core.power.battery_paused,
+                "battery_fps_limited": self.core.power.battery_limited,
+                "screen_locked": self.core.power.locked,
+                "user_idle": self.core.power.idle,
+                "fullscreen": dict(self.core.windows.levels),
                 "engine": engine_status,
-                "steam": self.steam.to_dict(),
+                "steam": self.core.steam.to_dict(),
                 "catalog": {
-                    "total": len(self.catalog.entries),
-                    "supported": sum(1 for e in self.catalog.entries if e.supported),
+                    "total": len(self.core.catalog.entries),
+                    "supported": sum(1 for e in self.core.catalog.entries if e.supported),
                     "by_type": {
-                        kind: sum(1 for e in self.catalog.entries if e.type == kind)
+                        kind: sum(1 for e in self.core.catalog.entries if e.type == kind)
                         for kind in ("scene", "video", "web", "application", "unknown")
                     },
-                    "errors": self.catalog.errors[-10:],
+                    "errors": self.core.catalog.errors[-10:],
                 },
                 "displays": display_status,
-                "processes": {name: proc.status() for name, proc in self.processes.items()},
-                "errors": self.errors,
-                "warnings": self.steam.warnings,
+                "processes": {name: proc.status() for name, proc in self.core.processes.items()},
+                "errors": self.core.errors,
+                "warnings": self.core.steam.warnings,
             }
 
     def list_wallpapers(self, **filters) -> list[dict]:
-        return [entry.to_dict() for entry in self.catalog.list(**filters)]
+        return [entry.to_dict() for entry in self.core.catalog.list(**filters)]
 
     def doctor(self) -> list[dict]:
         checks: list[dict] = []
@@ -115,14 +118,14 @@ class StatusMixin:
             f"XDG_SESSION_TYPE={session.session_type}, desktop={session.desktop or 'unknown'}",
         )
         try:
-            backend = engine_mod.choose_backend(requested=self.config.engine.get("backend", "auto"))
+            backend = engine_mod.choose_backend(requested=self.core.config.engine.get("backend", "auto"))
             add("backend", True, f"Selected compositor backend: {backend}")
         except EngineError as exc:
             backend = ""
             add("backend", False, str(exc), "Install the GNOME extension / enable XWayland")
 
         try:
-            resolved = engine_mod.resolve_engine(self.config, self.steam)
+            resolved = engine_mod.resolve_engine(self.core.config, self.core.steam)
             add("engine", True, f"Renderer: {resolved.binary}")
             add(
                 "assets",
@@ -134,8 +137,8 @@ class StatusMixin:
             resolved = None
             add("engine", False, str(exc), "Run ./install.sh")
 
-        if self.steam.engine:
-            add("steam_engine", True, f"Steam install: {self.steam.engine.root}")
+        if self.core.steam.engine:
+            add("steam_engine", True, f"Steam install: {self.core.steam.engine.root}")
         else:
             add(
                 "steam_engine",
@@ -145,15 +148,15 @@ class StatusMixin:
             )
         add(
             "workshop",
-            bool(self.steam.workshop_dirs),
-            f"Workshop directories: {', '.join(str(p) for p in self.steam.workshop_dirs) or 'none'}",
+            bool(self.core.steam.workshop_dirs),
+            f"Workshop directories: {', '.join(str(p) for p in self.core.steam.workshop_dirs) or 'none'}",
             "Launch Steam and subscribe to Workshop items",
         )
         add(
             "workshop_content",
-            self.steam.installed_count > 0,
-            f"{self.steam.installed_count} Workshop item(s) installed, "
-            f"{self.steam.subscription_count} subscription(s), {len(self.steam.missing)} missing",
+            self.core.steam.installed_count > 0,
+            f"{self.core.steam.installed_count} Workshop item(s) installed, "
+            f"{self.core.steam.subscription_count} subscription(s), {len(self.core.steam.missing)} missing",
             "Open Steam -> Downloads to finish Workshop downloads",
         )
         protocols = engine_mod.wayland_protocols()
@@ -209,15 +212,15 @@ class StatusMixin:
                 ),
                 "" if fullscreen else "This is a compositor limitation; FPS limiting still works",
             )
-        if not self.displays:
+        if not self.core.displays:
             add(
                 "displays",
                 False,
                 "No connected displays were detected",
                 "Install wayland-utils (Wayland) or xrandr/kscreen (X11) and check WAYLAND_DISPLAY",
             )
-        if session.is_kde and backend == engine_mod.BACKEND_LAYER and self.config.engine.get("desktop_icons", True):
-            on = bool(self.config.engine.get("kde_icons"))
+        if session.is_kde and backend == engine_mod.BACKEND_LAYER and self.core.config.engine.get("desktop_icons", True):
+            on = bool(self.core.config.engine.get("kde_icons"))
             add(
                 "kde_icons",
                 on or None,
@@ -235,7 +238,7 @@ class StatusMixin:
             )
             data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
             extension = data_home / "gnome-shell/extensions/wallora@local/extension.js"
-            if self.config.engine.get("desktop_icons", True) and session.is_gnome:
+            if self.core.config.engine.get("desktop_icons", True) and session.is_gnome:
                 icons = icons_mod.status()
                 if icons["tool"]:
                     names = ", ".join(item["uuid"] for item in icons["providers"]) or "не установлено"
@@ -246,7 +249,7 @@ class StatusMixin:
                         + (" (включено)" if icons["enabled"] else " (выключено)"),
                         "Выполните `wallora icons` (включит установленное или подскажет, что поставить)",
                     )
-            if self.config.engine.get("desktop_icons", True):
+            if self.core.config.engine.get("desktop_icons", True):
                 add(
                     "gnome_extension",
                     extension.is_file() or not session.is_gnome,
@@ -274,6 +277,6 @@ class StatusMixin:
             + (shutil.which("pactl") or shutil.which("wpctl") or "not found"),
             "Install pulseaudio-utils or wireplumber",
         )
-        for warning in self.steam.warnings:
+        for warning in self.core.steam.warnings:
             add("steam_warning", None, warning)
         return checks

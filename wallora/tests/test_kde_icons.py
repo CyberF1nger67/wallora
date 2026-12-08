@@ -92,6 +92,8 @@ class KDEIconsEnsureTests(unittest.TestCase):
         from wallora.daemon import Daemon
 
         daemon = Daemon.__new__(Daemon)
+
+        daemon.wire_services()
         daemon.config = SimpleNamespace(
             engine={"kde_icons": kde_icons}, data={}, save=mock.Mock(), displays={},
             assignment=lambda name: None,

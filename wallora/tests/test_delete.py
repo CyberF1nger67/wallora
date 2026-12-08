@@ -28,6 +28,7 @@ class DeleteWallpaperTests(unittest.TestCase):
         self._add("local:mine", "local", self.projects / "mine", "Mine", None)
         self._add("default:razer", "default", self.builtin / "razer", "Razer", None)
         self.daemon = Daemon.__new__(Daemon)
+        self.daemon.wire_services()
         self.daemon.config = Config(root / "config.json")
         self.daemon.steam = SimpleNamespace(
             workshop_dirs=[self.workshop],
@@ -57,33 +58,33 @@ class DeleteWallpaperTests(unittest.TestCase):
         )
 
     def test_dry_run_changes_nothing(self):
-        plan = self.daemon.delete_wallpaper("workshop:111", confirm=False)
+        plan = self.daemon.library.delete_wallpaper("workshop:111", confirm=False)
         self.assertFalse(plan["deleted"])
         self.assertTrue((self.workshop / "111" / "project.json").is_file())
         self.assertIn("steam://url/CommunityFilePage/111", plan["steam_note"])
 
     def test_confirm_deletes_folder_and_clears_display(self):
         self.daemon.config.set_assignment("DP-1", "workshop:111")
-        result = self.daemon.delete_wallpaper("workshop:111", confirm=True)
+        result = self.daemon.library.delete_wallpaper("workshop:111", confirm=True)
         self.assertTrue(result["deleted"])
         self.assertFalse((self.workshop / "111").exists())
         self.assertIsNone(self.daemon.config.assignment("DP-1"))
 
     def test_own_project_can_be_deleted(self):
-        result = self.daemon.delete_wallpaper("local:mine", confirm=True)
+        result = self.daemon.library.delete_wallpaper("local:mine", confirm=True)
         self.assertTrue(result["deleted"])
         self.assertFalse((self.projects / "mine").exists())
 
     def test_builtin_wallpaper_is_refused(self):
         with self.assertRaises(EngineError):
-            self.daemon.delete_wallpaper("default:razer", confirm=True)
+            self.daemon.library.delete_wallpaper("default:razer", confirm=True)
         self.assertTrue((self.builtin / "razer" / "project.json").is_file())
 
     def test_folder_outside_allowed_roots_is_refused(self):
         outside = Path(self._tmp.name) / "elsewhere"
         self._add("workshop:evil", "workshop", outside, "Evil", "999")
         with self.assertRaises(EngineError):
-            self.daemon.delete_wallpaper("workshop:evil", confirm=True)
+            self.daemon.library.delete_wallpaper("workshop:evil", confirm=True)
         self.assertTrue((outside / "project.json").is_file())
 
     def test_folder_without_project_file_is_refused(self):
@@ -93,7 +94,7 @@ class DeleteWallpaperTests(unittest.TestCase):
             ref="workshop:222", source="workshop", title="x", item_id="222",
             project_dir=folder, path=folder)
         with self.assertRaises(EngineError):
-            self.daemon.delete_wallpaper("workshop:222", confirm=True)
+            self.daemon.library.delete_wallpaper("workshop:222", confirm=True)
         self.assertTrue(folder.is_dir())
 
 

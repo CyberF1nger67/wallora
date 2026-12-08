@@ -83,6 +83,8 @@ class RenderersSurviveUpdatesTests(unittest.TestCase):
             self.assertTrue(catalog.is_updating("workshop:100"))
 
             daemon = Daemon.__new__(Daemon)
+
+            daemon.wire_services()
             daemon.lock = threading.RLock()
             daemon.catalog = catalog
             daemon.steam = steam.SteamState(installed={}, subscribed={"100"})
@@ -98,8 +100,8 @@ class RenderersSurviveUpdatesTests(unittest.TestCase):
                 assignment=lambda name: "workshop:100",
                 effective=lambda name: {},
             )
-            daemon._refresh_steam = lambda *a, **k: False
-            daemon._refresh_displays = lambda *a, **k: False
+            daemon.scanner._refresh_steam = lambda *a, **k: False
+            daemon.scanner._refresh_displays = lambda *a, **k: False
             daemon._sweep_strays = lambda *a, **k: None
             daemon.power = SimpleNamespace(update_battery=lambda: None, battery_limited=False)
             daemon.windows = SimpleNamespace(levels={})
@@ -121,6 +123,7 @@ class RenderersSurviveUpdatesTests(unittest.TestCase):
 class KDEPlasmaWallpaperTests(unittest.TestCase):
     def _daemon(self, kde_icons=False, assigned=True):
         daemon = Daemon.__new__(Daemon)
+        daemon.wire_services()
         daemon.config = SimpleNamespace(
             engine={"kde_icons": kde_icons},
             data={},

@@ -38,6 +38,7 @@ class FullscreenActionTests(unittest.TestCase):
 class QueryTests(unittest.TestCase):
     def _daemon(self):
         daemon = Daemon.__new__(Daemon)
+        daemon.wire_services()
         return daemon
 
     def test_exit_zero_means_fullscreen(self):

@@ -26,6 +26,10 @@ class FakeDaemon:
         self.calls: list[tuple[str, tuple, dict]] = []
         self.stopped = False
 
+    def command(self, name: str):
+        """Same contract as Daemon.command: the bound method behind an IPC command name."""
+        return getattr(self, name)
+
     def status(self) -> dict:
         return {"version": "test"}
 

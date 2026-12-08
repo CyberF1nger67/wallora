@@ -11,6 +11,7 @@ from wallora.power import PowerState
 
 def make_daemon(engine: dict) -> Daemon:
     daemon = Daemon.__new__(Daemon)
+    daemon.wire_services()
     daemon.config = Config(Path(tempfile.gettempdir()) / "wpe-test.json", {"engine": engine})
     daemon.power = PowerState(lambda: daemon.config)
     daemon.windows = WindowWatcher(lambda: daemon.config, lambda: daemon.displays, lambda: None)

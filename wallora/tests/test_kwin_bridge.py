@@ -114,6 +114,7 @@ console.log(JSON.stringify({ first: first.outputs, second: second.outputs, sourc
 class DaemonKDETests(unittest.TestCase):
     def _daemon(self, session, bridge, displays=("DP-1",)):
         daemon = Daemon.__new__(Daemon)
+        daemon.wire_services()
         daemon.displays = [SimpleNamespace(name=name) for name in displays]
         daemon.windows = WindowWatcher(lambda: daemon.config, lambda: daemon.displays, lambda: None)
         daemon.windows._kwin = bridge

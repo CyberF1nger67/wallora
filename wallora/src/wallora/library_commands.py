@@ -11,8 +11,11 @@ from .engine import EngineError
 LOG = logging.getLogger("wallora.daemon")
 
 
-class LibraryMixin:
-    """Mixin: its methods run on the Daemon instance."""
+class LibraryService:
+    """Service: its methods run on the daemon core, held as self.core."""
+
+    def __init__(self, core) -> None:
+        self.core = core
 
     def _deletable_dir(self, entry) -> Path:
         """The wallpaper's project folder, if it is one we are allowed to delete.
@@ -24,9 +27,9 @@ class LibraryMixin:
             raise EngineError("Встроенные обои Wallpaper Engine нельзя удалить.")
         target = Path(entry.project_dir).resolve()
         if entry.source == "workshop":
-            roots = [Path(p).resolve() for p in self.steam.workshop_dirs]
+            roots = [Path(p).resolve() for p in self.core.steam.workshop_dirs]
         elif entry.source == "local":
-            roots = [Path(self.steam.engine.user_projects).resolve()]
+            roots = [Path(self.core.steam.engine.user_projects).resolve()]
         else:
             roots = []
         if not any(root in target.parents for root in roots):
@@ -39,12 +42,12 @@ class LibraryMixin:
     def delete_wallpaper(self, ref: str, confirm: bool = False) -> dict:
         """Delete a wallpaper's files. Without confirm=True this only describes what would go."""
         try:
-            entry = self.catalog.resolve(ref)
+            entry = self.core.catalog.resolve(ref)
         except CatalogError as exc:
             raise EngineError(str(exc)) from exc
         target = self._deletable_dir(entry)
-        with self.lock:
-            displays = [name for name in self.config.displays if self.config.assignment(name) == entry.ref]
+        with self.core.lock:
+            displays = [name for name in self.core.config.displays if self.core.config.assignment(name) == entry.ref]
         steam_note = ""
         if entry.source == "workshop" and entry.item_id:
             steam_note = (
@@ -60,47 +63,47 @@ class LibraryMixin:
         }
         if not confirm:
             return {**plan, "deleted": False}
-        with self.lock:
+        with self.core.lock:
             for name in displays:
-                self.config.clear_assignment(name)
-            wallpapers = self.config.data.get("wallpapers")
+                self.core.config.clear_assignment(name)
+            wallpapers = self.core.config.data.get("wallpapers")
             if isinstance(wallpapers, dict):
                 wallpapers.pop(entry.ref, None)
-            self.config.save()
-            self.reconcile("wallpaper deleted")
+            self.core.config.save()
+            self.core.reconcile("wallpaper deleted")
         try:
             shutil.rmtree(target)
         except OSError as exc:
             raise EngineError(f"Не удалось удалить {target}: {exc}") from exc
         if entry.source == "workshop" and entry.item_id:
-            self.catalog.forget(entry.item_id)
-        self.catalog.refresh(self.steam)
+            self.core.catalog.forget(entry.item_id)
+        self.core.catalog.refresh(self.core.steam)
         LOG.info("Deleted wallpaper %s (%s)", entry.ref, target)
         return {**plan, "deleted": True}
 
 
     def rescan(self) -> dict:
         """Re-read Steam's Workshop folder and refresh the library without stopping renderers."""
-        with self.lock:
-            self._refresh_steam(force=True)
-            self.catalog.refresh(self.steam)
-            self._last_catalog_signature = catalogue_signature(self.steam)
-            self.reconcile("Steam rescan")
-            return {"rescanned": True, "installed": len(self.steam.installed)}
+        with self.core.lock:
+            self.core.scanner._refresh_steam(force=True)
+            self.core.catalog.refresh(self.core.steam)
+            self.core._last_catalog_signature = catalogue_signature(self.core.steam)
+            self.core.reconcile("Steam rescan")
+            return {"rescanned": True, "installed": len(self.core.steam.installed)}
 
 
     def reload(self) -> dict:
-        with self.lock:
-            self.config = Config.load(self.config_path)
-            self._refresh_steam(force=True)
-            self._refresh_displays(force=True)
-            for proc in self.processes.values():
+        with self.core.lock:
+            self.core.config = Config.load(self.core.config_path)
+            self.core.scanner._refresh_steam(force=True)
+            self.core.scanner._refresh_displays(force=True)
+            for proc in self.core.processes.values():
                 proc.stop()
-            self.processes.clear()
-            self.specs.clear()
-            self.errors.clear()
-            self.reconcile("reload")
-            return {"reloaded": True, "displays": len(self.displays)}
+            self.core.processes.clear()
+            self.core.specs.clear()
+            self.core.errors.clear()
+            self.core.reconcile("reload")
+            return {"reloaded": True, "displays": len(self.core.displays)}
 
 
     def open_downloads(self) -> dict:
@@ -115,7 +118,7 @@ class LibraryMixin:
                     stderr=subprocess.DEVNULL,
                     start_new_session=True,
                 )
-                return {"opened": True, "missing": len(self.steam.missing)}
+                return {"opened": True, "missing": len(self.core.steam.missing)}
             except OSError as exc:
                 raise EngineError(str(exc)) from exc
         raise EngineError("The steam command was not found")

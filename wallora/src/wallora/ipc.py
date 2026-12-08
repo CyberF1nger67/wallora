@@ -59,7 +59,7 @@ def _list(daemon, command: Command, fields: dict) -> dict:
         "search": fields["search"],
         "include_unsupported": fields["include_unsupported"],
     }
-    wallpapers = daemon.list_wallpapers(**filters)
+    wallpapers = daemon.command("list_wallpapers")(**filters)
     missing = [item.to_dict() for item in daemon.catalog.missing_items()] if fields["missing"] else []
     return {
         "ok": True,
@@ -131,7 +131,7 @@ class ControlServer:
             return custom(self.daemon, command, fields)
         if command.method is None:
             raise ControlError(f"Command {command.name!r} has no handler")
-        return {"ok": True, "result": getattr(self.daemon, command.method)(**fields)}
+        return {"ok": True, "result": self.daemon.command(command.method)(**fields)}
 
 def send_request(socket_path: Path, request: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
     payload = (json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8")

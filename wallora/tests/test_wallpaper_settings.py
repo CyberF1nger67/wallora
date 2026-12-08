@@ -105,6 +105,7 @@ class DaemonWallpaperSettingsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             daemon = Daemon.__new__(Daemon)
+            daemon.wire_services()
             daemon.config = Config(Path(tmp) / "c.json")
             daemon.config.save()
             wallpaper = Wallpaper(
@@ -121,7 +122,7 @@ class DaemonWallpaperSettingsTests(unittest.TestCase):
             daemon.steam = None
             daemon.lock = threading.RLock()
             daemon.config.set_assignment("DP-1", "workshop:42")
-            info = daemon.get_wallpaper_settings("workshop:42")
+            info = daemon.settings.get_wallpaper_settings("workshop:42")
             json.dumps(info)
             self.assertIn("speed", info["properties"])
             self.assertEqual(info["assigned"], ["DP-1"])

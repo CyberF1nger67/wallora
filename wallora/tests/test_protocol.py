@@ -24,9 +24,11 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(sent - set(COMMANDS), set())
 
     def test_every_daemon_method_in_the_table_exists(self):
+        daemon = Daemon.__new__(Daemon)
+        daemon.wire_services()
         for command in COMMANDS.values():
             if command.method is not None:
-                self.assertTrue(callable(getattr(Daemon, command.method, None)), command.name)
+                self.assertTrue(callable(daemon.command(command.method)), command.name)
 
     def test_every_command_has_a_handler(self):
         for command in COMMANDS.values():
@@ -76,11 +78,12 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(response["cmd"], "ping")
 
     def test_missing_field_is_an_error_before_the_daemon_is_called(self):
-        daemon = SimpleNamespace(set_setting=mock.Mock())
+        setter = mock.Mock()
+        daemon = SimpleNamespace(command=lambda name: setter)
         server = ipc.ControlServer(daemon, Path("/nonexistent/socket"))
         with self.assertRaisesRegex(ControlError, "missing 'key'"):
             server.dispatch({"cmd": "set", "value": 1})
-        daemon.set_setting.assert_not_called()
+        setter.assert_not_called()
 
     def test_read_only_commands_are_not_logged(self):
         for name in ("ping", "version", "status", "displays", "doctor", "get-global"):

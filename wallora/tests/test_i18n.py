@@ -186,12 +186,13 @@ class SetLanguageCommandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.json"
             daemon = Daemon.__new__(Daemon)
+            daemon.wire_services()
             daemon.config = Config.load(path)
             daemon.lock = threading.RLock()
-            self.assertEqual(daemon.set_language("EN"), {"language": "en"})
+            self.assertEqual(daemon.settings.set_language("EN"), {"language": "en"})
             self.assertEqual(Config.load(path).data["ui"]["language"], "en")
             with self.assertRaises(EngineError):
-                daemon.set_language("fr")
+                daemon.settings.set_language("fr")
             self.assertEqual(Config.load(path).data["ui"]["language"], "en")
 
 

@@ -16,10 +16,12 @@ from pathlib import Path
 from . import __version__, paths
 from . import displays as displays_mod
 from . import engine as engine_mod
-from .daemon_commands import CommandsMixin
-from .retirement import RetirementMixin
-from .scanning import ScanMixin, _fingerprint_displays
-from .daemon_status import StatusMixin
+from .daemon_status import StatusService
+from .library_commands import LibraryService
+from .playback_commands import PlaybackService
+from .retirement import RetirementService
+from .scanning import ScanService, _fingerprint_displays
+from .settings_commands import SettingsService
 from .desktop_integration import DesktopIntegration
 from . import steam as steam_mod
 from .catalog import Catalog, CatalogError, catalogue_signature
@@ -34,7 +36,13 @@ LOG = logging.getLogger("wallora.daemon")
 RESUME_WARMUP = 2.0
 
 
-class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
+class Daemon:
+    """The daemon core: shared state, reconciliation and lifecycle.
+
+    Commands live in the services built by wire_services(); the core holds them and
+    they reach the shared state through self.core.
+    """
+
     def __init__(self, config_path: Path | None = None, foreground: bool = True) -> None:
         paths.ensure_runtime_dirs()
         self.foreground = foreground
@@ -59,6 +67,35 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
         self.windows = WindowWatcher(lambda: self.config, lambda: self.displays, self._niri_event)
         self._restart_at: dict[str, float] = {}
         self._server = None
+        self.wire_services()
+
+    def wire_services(self) -> None:
+        """Build the services and the desktop integration.
+
+        __init__ calls this. A Daemon made without __init__ (in tests) calls it too.
+        """
+        self.status = StatusService(self)
+        self.scanner = ScanService(self)
+        self.retirement = RetirementService()
+        self.playback = PlaybackService(self)
+        self.library = LibraryService(self)
+        self.settings = SettingsService(self)
+        self.desktop = DesktopIntegration(
+            lambda: self.config,
+            lambda reason: self.reconcile(reason),
+            apply_kde=lambda enable: self._apply_kde_icons(enable),
+            kde_wanted=lambda kde_icons=None: self._kde_wallpaper_wanted(kde_icons),
+        )
+        self._command_services = (self.status, self.library, self.playback, self.settings)
+
+    def command(self, name: str):
+        """The bound method behind an IPC command: a public method of one of the services."""
+        if not name.startswith("_"):
+            for service in self._command_services:
+                method = getattr(service, name, None)
+                if method is not None:
+                    return method
+        raise AttributeError(f"no command {name!r}")
 
     # ------------------------------------------------------------------
     # lifecycle
@@ -118,7 +155,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
             self.processes.clear()
             self.specs.clear()
             self._sweep_strays("shutdown", keep=set())
-            self._wait_retired(10.0)
+            self.retirement._wait_retired(10.0)
             self._wait_for_renderers_gone(5.0)
         try:
             paths.pid_file().unlink()
@@ -180,20 +217,6 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
         return self.desktop.ensure_desktop_icons()
 
     @property
-    def desktop(self) -> DesktopIntegration:
-        # Created on first use, so an instance built without __init__ still works.
-        integration = self.__dict__.get("_desktop")
-        if integration is None:
-            integration = DesktopIntegration(
-                lambda: self.config,
-                lambda reason: self.reconcile(reason),
-                apply_kde=lambda enable: self._apply_kde_icons(enable),
-                kde_wanted=lambda kde_icons=None: self._kde_wallpaper_wanted(kde_icons),
-            )
-            self._desktop = integration
-        return integration
-
-    @property
     def _kde_icons_retry_at(self) -> float:
         return self.desktop._kde_retry_at
 
@@ -236,8 +259,8 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
             LOG.warning("Killed %d stray process group(s) (%s): %s", len(killed), reason, killed)
 
     def reconcile(self, reason: str = "") -> None:
-        self._refresh_steam()
-        self._refresh_displays()
+        self.scanner._refresh_steam()
+        self.scanner._refresh_displays()
         if reason:
             LOG.debug("reconcile: %s", reason)
         active_names = {d.name for d in self.displays}
@@ -246,7 +269,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
         for name in list(self.processes):
             if name not in active_names:
                 LOG.info("Display %s disconnected; stopping its renderer", name)
-                self._retire(self.processes.pop(name))
+                self.retirement._retire(self.processes.pop(name))
                 self.specs.pop(name, None)
                 self.errors.pop(name, None)
 
@@ -267,7 +290,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
             if not ref:
                 existing = self.processes.pop(name, None)
                 if existing:
-                    self._retire(existing)
+                    self.retirement._retire(existing)
                 self.specs.pop(name, None)
                 self.errors.pop(name, None)
                 continue
@@ -286,7 +309,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
                 self.errors[name] = str(exc)
                 existing = self.processes.pop(name, None)
                 if existing:
-                    self._retire(existing)
+                    self.retirement._retire(existing)
                 self.specs.pop(name, None)
                 continue
             self.errors.pop(name, None)
@@ -299,7 +322,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
                 # window covers this monitor; it starts again when that ends.
                 existing = self.processes.pop(name, None)
                 if existing:
-                    self._retire(existing)
+                    self.retirement._retire(existing)
                 self.specs[name] = spec
                 continue
             display_pause = should_pause or action == "pause"
@@ -322,7 +345,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
                 if restarts >= 6:
                     existing.stop()  # rare path: the error message needs the final exit code
                 else:
-                    self._retire(existing)
+                    self.retirement._retire(existing)
             if existing is not None and restarts >= 6:
                 self.errors[name] = (
                     f"Renderer repeatedly crashed for {name}; last exit "
@@ -355,7 +378,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
                 process.pause()
 
     def tick(self) -> None:
-        scans = self._collect_scans()
+        scans = self.scanner._collect_scans()
         with self.lock:
             if self.stopped.is_set():
                 return
@@ -390,9 +413,9 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
                     self._restart_at.pop(name, None)
                     self.errors.pop(name, None)
             self._settle_pauses(now)
-            if self._refresh_displays(current=scans.get("displays")):
+            if self.scanner._refresh_displays(current=scans.get("displays")):
                 self.reconcile("display configuration changed")
-            if self._refresh_steam(state=scans.get("steam"), catalog=scans.get("catalog")):
+            if self.scanner._refresh_steam(state=scans.get("steam"), catalog=scans.get("catalog")):
                 self.reconcile("Steam library changed")
             new_sig = catalogue_signature(self.steam)
             if new_sig != self._last_catalog_signature:

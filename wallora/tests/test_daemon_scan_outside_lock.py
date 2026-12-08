@@ -25,6 +25,8 @@ class ScanOutsideLockTests(unittest.TestCase):
         from wallora.steam import SteamState
 
         daemon = Daemon.__new__(Daemon)
+
+        daemon.wire_services()
         daemon.lock = threading.RLock()
         daemon.stopped = threading.Event()
         # Far in the past, so both scans are due regardless of how long the host has been up.
@@ -119,7 +121,7 @@ class RetireInBackgroundTests(unittest.TestCase):
         daemon = ScanOutsideLockTests()._daemon()
         old = daemon.catalog
         old_known = old._known
-        shadow = daemon._shadow_catalog(SteamState())
+        shadow = daemon.scanner._shadow_catalog(SteamState())
         self.assertIsNot(shadow, old)
         self.assertIs(old._known, old_known)
         self.assertIsInstance(shadow, Catalog)
