@@ -38,9 +38,21 @@ class MessagesTests(unittest.TestCase):
 
 class InstalledIdsTests(unittest.TestCase):
     def test_returns_installed_ids(self):
-        fake = mock.Mock(installed=["1", "2"])
-        with mock.patch("wallora.steam.discover", return_value=fake):
-            self.assertEqual(store.installed_item_ids(), {"1", "2"})
+        import json
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = {}
+            for item_id in ("1", "2", "3"):
+                folder = Path(tmp) / item_id
+                folder.mkdir()
+                if item_id != "3":  # 3 is still being written: no project.json yet
+                    (folder / "project.json").write_text(json.dumps({"title": item_id}), encoding="utf-8")
+                folders[item_id] = folder
+            fake = mock.Mock(installed=folders)
+            with mock.patch("wallora.steam.discover", return_value=fake):
+                self.assertEqual(store.installed_item_ids(), {"1", "2"})
 
     def test_error_gives_empty_set(self):
         with mock.patch("wallora.steam.discover", side_effect=OSError("no steam")):

@@ -287,11 +287,22 @@ def build_filters(type_key: str, genres, period_key: str, exclude_mature: bool) 
 
 
 def installed_item_ids() -> set[str]:
-    """Workshop item ids that Steam has installed for Wallpaper Engine. Empty on any error."""
+    """Workshop item ids that are ready to use: their folder has a project.json.
+
+    Steam creates the item's folder before it writes the files, so a bare folder is
+    not enough: the store would ask the daemon to rescan too early, the item would
+    be skipped, and nothing would refresh the library when the files arrived.
+    Empty on any error.
+    """
     from .steam import discover as discover_steam
 
     try:
-        return set(discover_steam().installed)
+        state = discover_steam()
+        return {
+            item_id
+            for item_id, folder in state.installed.items()
+            if (folder / "project.json").is_file()
+        }
     except Exception:  # Steam may be half-written or unreadable; retried on the next poll
         LOG.debug("Cannot read installed Steam items", exc_info=True)
         return set()
