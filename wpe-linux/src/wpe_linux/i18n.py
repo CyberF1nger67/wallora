@@ -8,6 +8,8 @@ call time, so strings must be translated inside functions, not at import time.
 from __future__ import annotations
 
 LANGUAGES = ("ru", "en")
+# Код выхода пикера, означающий «перезапустить на новом языке».
+LANGUAGE_RESTART_CODE = 75
 DEFAULT_LANGUAGE = "ru"
 
 _language = DEFAULT_LANGUAGE
@@ -253,5 +255,5 @@ _EN: dict[str, str] = {
     "сцена": "scene",
     "✓ Уже в библиотеке": "✓ Already in library",
     "Язык интерфейса": "Interface language",
-    "Язык сохранён. Откройте окно заново, чтобы применить.": "Language saved. Reopen the window to apply it.",
+    "Не удалось перезапустить окно: ": "Could not restart the window: ",
 }

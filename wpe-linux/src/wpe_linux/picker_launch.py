@@ -5,8 +5,10 @@
 """
 
 from __future__ import annotations
-from .i18n import tr
+from .i18n import LANGUAGE_RESTART_CODE, tr
 
+import os
+import sys
 from typing import Callable
 
 
@@ -25,4 +27,33 @@ def run_picker(request: Callable[..., dict]) -> int:
         return 1
     from .gtk_picker import run_gtk_picker
 
-    return run_gtk_picker(request)
+    code = run_gtk_picker(request)
+    if code == LANGUAGE_RESTART_CODE:
+        return _relaunch_picker()
+    return code
+
+
+def picker_command() -> tuple[list[str], dict[str, str] | None]:
+    """How to start the picker again: the same program if it is executable, else python -m."""
+    arg0 = sys.argv[0] if sys.argv else ""
+    if arg0 and os.path.isfile(arg0) and os.access(arg0, os.X_OK):
+        return [arg0, "picker"], None
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
+    return [sys.executable, "-m", "wpe_linux", "picker"], env
+
+
+def _relaunch_picker() -> int:
+    """Replace this process with a fresh picker, so every window is built in the new language.
+
+    The GTK application has already exited, so nothing else is left to clean up.
+    """
+    argv, env = picker_command()
+    try:
+        if env is None:
+            os.execv(argv[0], argv)
+        os.execve(argv[0], argv, env)
+    except OSError as exc:
+        print(f"{tr('Не удалось перезапустить окно: ')}{exc}")
+        return 1
+    return 0  # unreachable: exec replaces the process

@@ -8,7 +8,7 @@
 """
 
 from __future__ import annotations
-from .i18n import tr
+from .i18n import LANGUAGE_RESTART_CODE, tr
 
 from typing import Any, Callable
 
@@ -46,6 +46,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._settings_window = None
         self._preview: PreviewWindow | None = None
         self._status_after_load: str | None = None
+        self._restart_for_language = False
         # Фабрика диалога подтверждения; тесты подменяют её, чтобы не открывать окно.
         self.alert_factory: Callable[[], Any] = Gtk.AlertDialog
         self.app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -54,7 +55,13 @@ class GtkPicker(GridMixin, DetailsMixin):
     # ----- запуск ------------------------------------------------------
 
     def run(self) -> int:
-        return self.app.run(None)
+        code = self.app.run(None)
+        return LANGUAGE_RESTART_CODE if self._restart_for_language else code
+
+    def _on_language_changed(self, _code: str) -> None:
+        # Тексты строятся при создании окон, поэтому пикер перезапускается целиком.
+        self._restart_for_language = True
+        self.app.quit()
 
     def _on_activate(self, app) -> None:
         # Тёмная тема GTK: поля, переключатели и списки должны совпадать с окном.
@@ -436,6 +443,7 @@ class GtkPicker(GridMixin, DetailsMixin):
             self._settings_window = GlobalSettingsWindow(
                 self.window, self._request, (info or {}).get("settings") or {},
                 self._after_global_saved, on_steam_key=self._on_steam_key_changed,
+                on_language_changed=self._on_language_changed,
             )
             self._settings_window.window.present()
 

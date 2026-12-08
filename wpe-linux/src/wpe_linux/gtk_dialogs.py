@@ -239,12 +239,14 @@ class GlobalSettingsWindow:
     """
 
     def __init__(self, parent_widget, request: Callable[..., dict], current: dict,
-                 on_saved: Callable[[dict], None], on_steam_key: Callable[[], None] | None = None) -> None:
+                 on_saved: Callable[[dict], None], on_steam_key: Callable[[], None] | None = None,
+                 on_language_changed: Callable[[str], None] | None = None) -> None:
         from .gtk_forms import GtkFieldForm
         from .settings_schema import GROUPS, MODE_HINTS, MODE_LABELS, SETTINGS_NOTE, STEAM_NOTE, STEAM_PAGE, detect_mode
 
         self._request = request
         self._on_saved = on_saved
+        self._on_language_changed = on_language_changed
         self._form = GtkFieldForm(stacked=False)
         self._mode_codes = [code for code, _label in MODE_LABELS]
 
@@ -302,11 +304,9 @@ class GlobalSettingsWindow:
         self._lang_dropdown.set_size_request(260, theme.CONTROL_H)
         self._lang_dropdown.set_selected(self._lang_codes.index(get_language()))
         self._lang_dropdown.connect("notify::selected", self._on_language_selected)
-        self._lang_note = muted_label("", wrap=True)
-        self._lang_note.set_margin_bottom(18)
+        self._lang_dropdown.set_margin_bottom(18)
         mode_box.append(lang_title)
         mode_box.append(self._lang_dropdown)
-        mode_box.append(self._lang_note)
         mode_title = Gtk.Label(label=tr("Режим производительности"), xalign=0)
         mode_title.add_css_class("heading")
         mode_box.append(mode_title)
@@ -392,8 +392,9 @@ class GlobalSettingsWindow:
     def _on_language_selected(self, dropdown, _param) -> None:
         from .i18n import save_language
 
-        save_language(self._lang_codes[dropdown.get_selected()])
-        self._lang_note.set_text(tr("Язык сохранён. Откройте окно заново, чтобы применить."))
+        code = save_language(self._lang_codes[dropdown.get_selected()])
+        if self._on_language_changed is not None:
+            self._on_language_changed(code)
 
     def _on_mode_selected(self, _dropdown, _param) -> None:
         from .settings_schema import mode_changes

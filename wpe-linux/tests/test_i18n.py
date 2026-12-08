@@ -5,13 +5,16 @@ so a new string cannot quietly stay in Russian.
 """
 
 import ast
+import os
 import re
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import i18n, paths, pickerlogic, settings_schema
+from wpe_linux import i18n, paths, pickerlogic, picker_launch, settings_schema
 from wpe_linux.options import OPTIONS
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "wpe_linux"
@@ -102,6 +105,50 @@ class ChoiceRoundTripTest(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(pickerlogic.field_text("choice", pairs, code), label)
                 self.assertEqual(pickerlogic.parse_field("choice", pairs, label), code)
+
+
+class LanguageRestartTest(unittest.TestCase):
+    """Changing the language relaunches the picker so every window is built in it."""
+
+    def test_restart_code_is_distinct_from_normal_exits(self):
+        self.assertNotIn(i18n.LANGUAGE_RESTART_CODE, (0, 1))
+
+    def test_picker_command_uses_the_program_when_it_is_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / "wpe-linux"
+            exe.write_text("#!/bin/sh\n", encoding="utf-8")
+            exe.chmod(0o755)
+            with mock.patch.object(sys, "argv", [str(exe), "picker"]):
+                argv, env = picker_launch.picker_command()
+        self.assertEqual(argv, [str(exe), "picker"])
+        self.assertIsNone(env)
+
+    def test_picker_command_falls_back_to_python_module(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "__main__.py"
+            script.write_text("", encoding="utf-8")
+            with mock.patch.object(sys, "argv", [str(script)]):
+                argv, env = picker_launch.picker_command()
+        self.assertEqual(argv, [sys.executable, "-m", "wpe_linux", "picker"])
+        self.assertIn("PYTHONPATH", env)
+
+    def test_run_picker_relaunches_after_a_language_change(self):
+        fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
+        fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: i18n.LANGUAGE_RESTART_CODE)
+        with mock.patch.dict(sys.modules, {"wpe_linux.gtk_common": fake_common,
+                                           "wpe_linux.gtk_picker": fake_picker}), \
+                mock.patch.object(picker_launch, "_relaunch_picker", return_value=0) as relaunch:
+            self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
+        relaunch.assert_called_once()
+
+    def test_run_picker_returns_normal_exit_codes_unchanged(self):
+        fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
+        fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: 0)
+        with mock.patch.dict(sys.modules, {"wpe_linux.gtk_common": fake_common,
+                                           "wpe_linux.gtk_picker": fake_picker}), \
+                mock.patch.object(picker_launch, "_relaunch_picker") as relaunch:
+            self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
+        relaunch.assert_not_called()
 
 
 if __name__ == "__main__":
