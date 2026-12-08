@@ -14,7 +14,7 @@ from .catalog import CatalogError
 from .engine import EngineError
 from .fullscreen import WindowWatcher
 
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 
 
 class StatusMixin:
@@ -191,7 +191,7 @@ class StatusMixin:
                         "kwin_windows",
                         False,
                         "KWin window detection is unavailable; pause and unload on KDE will not trigger",
-                        "sudo dnf install python3-dbus python3-gobject, then restart wpe-linux",
+                        "sudo dnf install python3-dbus python3-gobject, then restart wallora",
                     )
             fullscreen = "zwlr_foreign_toplevel_management_v1" in protocols
             add(
@@ -223,7 +223,7 @@ class StatusMixin:
                 on or None,
                 "Значки рабочего стола KDE: "
                 + ("обход включён (слой background, прозрачные обои Plasma)" if on else "обои закрывают значки Plasma"),
-                "" if on else "Выполните `wpe-linux kde-icons on`",
+                "" if on else "Выполните `wallora kde-icons on`",
             )
         if backend == engine_mod.BACKEND_X11_DESKTOP:
             helper = paths.find_x11_helper()
@@ -234,7 +234,7 @@ class StatusMixin:
                 "Run ./install.sh",
             )
             data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-            extension = data_home / "gnome-shell/extensions/wpe-linux@local/extension.js"
+            extension = data_home / "gnome-shell/extensions/wallora@local/extension.js"
             if self.config.engine.get("desktop_icons", True) and session.is_gnome:
                 icons = icons_mod.status()
                 if icons["tool"]:
@@ -244,7 +244,7 @@ class StatusMixin:
                         icons["enabled"],
                         f"Расширение значков рабочего стола: {names}"
                         + (" (включено)" if icons["enabled"] else " (выключено)"),
-                        "Выполните `wpe-linux icons` (включит установленное или подскажет, что поставить)",
+                        "Выполните `wallora icons` (включит установленное или подскажет, что поставить)",
                     )
             if self.config.engine.get("desktop_icons", True):
                 add(
@@ -260,7 +260,7 @@ class StatusMixin:
                     "GNOME Shell extension: not needed (desktop_icons is off)",
                 )
         config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        unit = config_home / "systemd/user/wpe-linux.service"
+        unit = config_home / "systemd/user/wallora.service"
         add(
             "autostart",
             unit.is_file() or bool(os.environ.get("WPE_SERVICE")),

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import session
+from wallora import session
 
 
 class NiriSocketDiscoveryTests(unittest.TestCase):

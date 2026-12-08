@@ -1,4 +1,4 @@
-"""XDG paths and runtime locations used by wpe-linux."""
+"""XDG paths and runtime locations used by wallora."""
 
 from __future__ import annotations
 
@@ -14,17 +14,17 @@ def _xdg(env: str, default: str) -> Path:
     return Path.home() / default
 
 
-CONFIG_DIR = _xdg("XDG_CONFIG_HOME", ".config") / "wpe-linux"
-STATE_DIR = _xdg("XDG_STATE_HOME", ".local/state") / "wpe-linux"
-CACHE_DIR = _xdg("XDG_CACHE_HOME", ".cache") / "wpe-linux"
-DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "wpe-linux"
-OPT_DIR = Path.home() / ".local/opt/wpe-linux"
+CONFIG_DIR = _xdg("XDG_CONFIG_HOME", ".config") / "wallora"
+STATE_DIR = _xdg("XDG_STATE_HOME", ".local/state") / "wallora"
+CACHE_DIR = _xdg("XDG_CACHE_HOME", ".cache") / "wallora"
+DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "wallora"
+OPT_DIR = Path.home() / ".local/opt/wallora"
 
 
 def runtime_dir() -> Path:
     base = os.environ.get("XDG_RUNTIME_DIR")
     if base:
-        return Path(base) / "wpe-linux"
+        return Path(base) / "wallora"
     return STATE_DIR / "run"
 
 
@@ -54,7 +54,7 @@ def ensure_runtime_dirs() -> None:
 
 
 def _project_root() -> Path | None:
-    # src/wpe_linux/paths.py -> project root
+    # src/wallora/paths.py -> project root
     candidate = Path(__file__).resolve().parents[2]
     if (candidate / "pyproject.toml").exists() or (candidate / "scripts").is_dir():
         return candidate

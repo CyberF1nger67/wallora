@@ -16,7 +16,7 @@ import time
 
 from . import paths
 
-LOG = logging.getLogger("wpe_linux.instance")
+LOG = logging.getLogger("wallora.instance")
 
 _lock_handle = None  # keep the descriptor open for the daemon's lifetime
 
@@ -31,10 +31,10 @@ def _alive(pid: int) -> bool:
 
 
 def _is_wpe_daemon(pid: int) -> bool:
-    """True only for a real `wpe-linux daemon` process.
+    """True only for a real `wallora daemon` process.
 
-    The match is on the program being run (the wpe-linux launcher, or
-    `python -m wpe_linux`) followed by the `daemon` argument. Matching on any
+    The match is on the program being run (the wallora launcher, or
+    `python -m wallora`) followed by the `daemon` argument. Matching on any
     text in the command line would also hit shells that merely mention it.
     """
     try:
@@ -44,15 +44,15 @@ def _is_wpe_daemon(pid: int) -> bool:
         return False
     for i, arg in enumerate(args[:3]):
         name = os.path.basename(arg)
-        is_launcher = name == "wpe-linux"
-        is_module = name == "wpe_linux" and i > 0 and args[i - 1] == "-m"
+        is_launcher = name == "wallora"
+        is_module = name == "wallora" and i > 0 and args[i - 1] == "-m"
         if is_launcher or is_module:
             return len(args) > i + 1 and args[i + 1] == "daemon"
     return False
 
 
 def _all_wpe_daemons() -> set[int]:
-    """Every running wpe-linux daemon, found by scanning /proc.
+    """Every running wallora daemon, found by scanning /proc.
 
     A pid file is not enough: an old daemon that lost its pid file (or was
     started before pid files existed) keeps running and keeps restoring its
@@ -70,7 +70,7 @@ def _all_wpe_daemons() -> set[int]:
 
 
 def _retire_previous_daemon(timeout: float = 10.0) -> None:
-    """Stop every wpe-linux daemon other than this one.
+    """Stop every wallora daemon other than this one.
 
     Called only after this process took the lock, so no daemon of the current
     version is alive; anything else is an old daemon that must not keep running.
@@ -85,7 +85,7 @@ def _retire_previous_daemon(timeout: float = 10.0) -> None:
     for pid in sorted(pids):
         if not _alive(pid):
             continue
-        LOG.warning("Stopping previous wpe-linux daemon (pid %s) before starting", pid)
+        LOG.warning("Stopping previous wallora daemon (pid %s) before starting", pid)
         try:
             os.kill(pid, signal.SIGTERM)
         except OSError:

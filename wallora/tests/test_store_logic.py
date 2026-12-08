@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from wpe_linux import workshop_store as store
+from wallora import workshop_store as store
 
 
 class BuildFiltersTests(unittest.TestCase):
@@ -39,11 +39,11 @@ class MessagesTests(unittest.TestCase):
 class InstalledIdsTests(unittest.TestCase):
     def test_returns_installed_ids(self):
         fake = mock.Mock(installed=["1", "2"])
-        with mock.patch("wpe_linux.steam.discover", return_value=fake):
+        with mock.patch("wallora.steam.discover", return_value=fake):
             self.assertEqual(store.installed_item_ids(), {"1", "2"})
 
     def test_error_gives_empty_set(self):
-        with mock.patch("wpe_linux.steam.discover", side_effect=OSError("no steam")):
+        with mock.patch("wallora.steam.discover", side_effect=OSError("no steam")):
             self.assertEqual(store.installed_item_ids(), set())
 
 

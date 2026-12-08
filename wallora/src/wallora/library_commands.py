@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import Config
 from .catalog import CatalogError, catalogue_signature
 from .engine import EngineError
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 
 
 class LibraryMixin:

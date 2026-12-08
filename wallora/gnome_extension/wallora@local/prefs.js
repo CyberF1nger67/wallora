@@ -2,20 +2,20 @@ import Adw from 'gi://Adw';
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-export default class WpeLinuxPreferences extends ExtensionPreferences {
+export default class WalloraPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const page = new Adw.PreferencesPage({
-            title: 'Wallpaper Engine for Linux',
+            title: 'wallora',
             icon_name: 'preferences-desktop-wallpaper-symbolic',
         });
         const group = new Adw.PreferencesGroup({
             title: 'Configuration',
             description:
-                'Wallpapers are managed with the wpe-linux command. This extension only keeps the renderer window below desktop icons.',
+                'Wallpapers are managed with the wallora command. This extension only keeps the renderer window below desktop icons.',
         });
         group.add(
             new Adw.ActionRow({
-                title: 'wpe-linux status',
+                title: 'wallora status',
                 subtitle: 'Show the current assignments and renderer state.',
             })
         );

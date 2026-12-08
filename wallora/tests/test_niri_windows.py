@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from wpe_linux.displays import niri_window_levels
+from wallora.displays import niri_window_levels
 
 WORKSPACES = json.dumps([
     {"id": 1, "idx": 1, "name": None, "output": "DP-1", "is_active": True, "is_focused": True},

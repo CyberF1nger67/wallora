@@ -3,7 +3,7 @@
 The KWin script reports window state to the daemon, which stores it in
 ``foreground.json`` in the runtime directory.  Only the bridge writes and
 clears this file; the daemon reads window levels through
-:mod:`wpe_linux.kwin_bridge`.
+:mod:`wallora.kwin_bridge`.
 """
 
 from __future__ import annotations

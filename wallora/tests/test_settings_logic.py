@@ -2,8 +2,8 @@
 
 import unittest
 
-from wpe_linux import settings_schema as schema
-from wpe_linux.config import PRESETS
+from wallora import settings_schema as schema
+from wallora.config import PRESETS
 
 
 class ModeChangesTests(unittest.TestCase):

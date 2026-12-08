@@ -4,10 +4,10 @@ import re
 import unittest
 from pathlib import Path
 
-from wpe_linux import engine
-from wpe_linux.options import OPTIONS
+from wallora import engine
+from wallora.options import OPTIONS
 
-# Патч правит движок; его C++-проверка границ должна совпадать с реестром Python.
+# The patch edits the engine; its C++ bounds check must match the Python registry.
 PATCH = Path(__file__).resolve().parents[2] / "patches" / "linux-wallpaperengine-render-scale.patch"
 
 

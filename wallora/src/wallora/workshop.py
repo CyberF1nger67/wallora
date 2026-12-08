@@ -1,7 +1,7 @@
 """Hand Steam Workshop items to the Steam client so it downloads them.
 
 The tool cannot subscribe on the user's behalf: Steam performs the download
-and owns the subscription.  Used by both `wpe-linux get` and the picker.
+and owns the subscription.  Used by both `wallora get` and the picker.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def parse_workshop_id(text: str) -> str | None:
 
 
 def _steam_launchers(url: str) -> list[list[str]]:
-    """Команды, которыми можно передать ссылку Steam, от самой надёжной к запасным."""
+    """Commands that can be used to pass a Steam link, from most to least reliable."""
     commands: list[list[str]] = []
     if shutil.which("steam"):
         commands.append(["steam", url])
@@ -40,7 +40,7 @@ def _steam_launchers(url: str) -> list[list[str]]:
             installed = False
         if installed:
             commands.append(["flatpak", "run", "com.valvesoftware.Steam", url])
-    # Steam регистрирует обработчик steam:// при установке, это работает для любого варианта.
+    # Steam registers the steam:// handler when it is installed, so this works for any variant.
     for opener in ("xdg-open", "gio"):
         if shutil.which(opener):
             commands.append([opener, url] if opener == "xdg-open" else [opener, "open", url])
@@ -48,7 +48,7 @@ def _steam_launchers(url: str) -> list[list[str]]:
 
 
 def _launch_steam(url: str) -> bool:
-    """Открывает ссылку в клиенте Steam; пробует варианты, пока один не запустится."""
+    """Opens a link in the Steam client; tries the variants until one launches."""
     for command in _steam_launchers(url):
         try:
             subprocess.Popen(

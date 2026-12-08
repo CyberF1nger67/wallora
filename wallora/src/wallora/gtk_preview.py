@@ -1,7 +1,7 @@
-"""Полноэкранный просмотр обоев на GTK 4: стрелки листают, Enter применяет, Esc закрывает.
+"""Fullscreen wallpaper preview on GTK 4: arrows switch, Enter applies, Esc closes.
 
-Окно занимает 84% ширины и 86% высоты монитора и открывается поверх главного окна (transient). Картинка декодируется
-в фоне уменьшенной до 1920×1080 и кэшируется по пути.
+The window covers 84% of the monitor width and 86% of its height and opens over the main window (transient).
+The picture is decoded in the background, scaled down to 1920×1080, and cached by path.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ CAPTION = "Enter — применить   ·   ← / → — листать   ·
 
 
 def screen_size(parent_widget) -> tuple[int, int]:
-    """Размер монитора, на котором находится окно; запасной вариант — 1280×800."""
+    """Size of the monitor the window is on; fallback is 1280×800."""
     try:
         display = Gdk.Display.get_default()
         surface = parent_widget.get_surface() if parent_widget is not None else None
@@ -37,12 +37,12 @@ def screen_size(parent_widget) -> tuple[int, int]:
 
 
 def decode_preview(path: str):
-    """Картинка для окна: уменьшена до DECODE_MAX с сохранением пропорций."""
+    """Picture for the window: scaled down to DECODE_MAX, keeping the aspect ratio."""
     return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, DECODE_MAX[0], DECODE_MAX[1], True)
 
 
 class PreviewWindow:
-    """Крупный просмотр обоев: стрелки листают, Enter применяет, Esc закрывает."""
+    """Large wallpaper preview: arrows switch, Enter applies, Esc closes."""
 
     def __init__(self, parent_widget, entries: list[dict[str, Any]], index: int,
                  on_apply: Callable[[int], None], on_move: Callable[[int], None]) -> None:
@@ -74,7 +74,7 @@ class PreviewWindow:
         keys.connect("key-pressed", self._on_key)
         self.window.add_controller(keys)
 
-    # ----- сборка -------------------------------------------------------
+    # ----- building -----------------------------------------------------
 
     def _build_top(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -147,7 +147,7 @@ class PreviewWindow:
         bar.append(apply_button)
         return bar
 
-    # ----- показ --------------------------------------------------------
+    # ----- display ------------------------------------------------------
 
     def show(self) -> None:
         self.window.present()
@@ -202,13 +202,13 @@ class PreviewWindow:
                 return
             texture = Gdk.Texture.new_for_pixbuf(pixbuf)
             self._textures[path] = texture
-            # показываем, только если за время декодирования не листнули дальше
+            # show only if the user has not moved to another image during decoding
             if self._entries[self._index].get("preview") == path:
                 self._picture.set_paintable(texture)
 
         run_background(lambda: decode_preview(path), done, executor=THUMB_POOL)
 
-    # ----- клавиши и действия -------------------------------------------
+    # ----- keys and actions -------------------------------------------
 
     def _on_key(self, _ctrl, keyval, _code, _state) -> bool:
         focus = self.window.get_focus()

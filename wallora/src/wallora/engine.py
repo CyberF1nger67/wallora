@@ -86,7 +86,7 @@ def resolve_engine(config: Config, steam_state: SteamState | None = None) -> Res
     if binary is None:
         raise EngineError(
             "The linux-wallpaperengine renderer is not installed. Run "
-            "`./install.sh` from the project folder (or `wpe-linux/scripts/build-engine.sh`)."
+            "`./install.sh` from the project folder (or `wallora/scripts/build-engine.sh`)."
         )
     assets_value = config.engine.get("assets_dir")
     if assets_value:
@@ -110,7 +110,7 @@ def resolve_engine(config: Config, steam_state: SteamState | None = None) -> Res
     )
 
 
-LOG = logging.getLogger("wpe-linux.engine")
+LOG = logging.getLogger("wallora.engine")
 
 _SUPPORT_CACHE: dict[tuple[str, str], bool] = {}
 
@@ -138,10 +138,10 @@ _RENDER_SCALE = OPTIONS["render_scale"]
 
 
 def _render_scale(value) -> float:
-    """Масштаб рендера из сохранённой настройки.
+    """Render scale from the saved setting.
 
-    Границы берутся из реестра options.py, а не дублируются здесь. Значение вне
-    границ или нечисловое заменяется на 1.0 с предупреждением в лог.
+    Bounds come from the options.py registry, not duplicated here. A value outside
+    the bounds or a non-numeric one is replaced with 1.0 with a warning in the log.
     """
     try:
         scale = float(value or 1.0)
@@ -291,7 +291,7 @@ def build_spec(
         if not pause:
             _append_flag(command, "--no-fullscreen-pause")
 
-    # User property overrides stored by `wpe-linux property`.
+    # User property overrides stored by `wallora property`.
     overrides = settings.get("properties")
     if isinstance(overrides, dict):
         for key, value in overrides.items():
@@ -358,7 +358,7 @@ def build_spec(
             "--geometry",
             f"{display.x},{display.y},{display.width},{display.height}",
             "--title",
-            f"wpe-linux {display.name}",
+            f"wallora {display.name}",
         ]
         # A desktop wallpaper must never steal clicks from icons or windows.
         helper_command.append("--input-none")

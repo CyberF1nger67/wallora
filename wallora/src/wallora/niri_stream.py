@@ -22,7 +22,7 @@ from typing import Callable
 
 from .displays import niri_window_levels
 
-LOG = logging.getLogger("wpe-linux.niri")
+LOG = logging.getLogger("wallora.niri")
 
 
 class NiriWatcher:

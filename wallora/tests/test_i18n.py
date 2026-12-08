@@ -14,10 +14,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import i18n, paths, pickerlogic, picker_launch, settings_schema
-from wpe_linux.options import OPTIONS
+from wallora import i18n, paths, pickerlogic, picker_launch, settings_schema
+from wallora.options import OPTIONS
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "wpe_linux"
+SRC = Path(__file__).resolve().parents[1] / "src" / "wallora"
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
 
 
@@ -84,7 +84,7 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(missing, [])
 
     def test_every_display_label_has_an_english_entry(self):
-        # Строки без кириллицы (Border, NVDEC, Steam) уже по-английски и перевода не требуют.
+        # Strings without Cyrillic (Border, NVDEC, Steam) are already in English and need no translation.
         missing = sorted(s for s in _display_strings() if CYRILLIC.search(s) and s not in i18n._EN)
         self.assertEqual(missing, [])
 
@@ -115,7 +115,7 @@ class LanguageRestartTest(unittest.TestCase):
 
     def test_picker_command_uses_the_program_when_it_is_executable(self):
         with tempfile.TemporaryDirectory() as tmp:
-            exe = Path(tmp) / "wpe-linux"
+            exe = Path(tmp) / "wallora"
             exe.write_text("#!/bin/sh\n", encoding="utf-8")
             exe.chmod(0o755)
             with mock.patch.object(sys, "argv", [str(exe), "picker"]):
@@ -129,14 +129,14 @@ class LanguageRestartTest(unittest.TestCase):
             script.write_text("", encoding="utf-8")
             with mock.patch.object(sys, "argv", [str(script)]):
                 argv, env = picker_launch.picker_command()
-        self.assertEqual(argv, [sys.executable, "-m", "wpe_linux", "picker"])
+        self.assertEqual(argv, [sys.executable, "-m", "wallora", "picker"])
         self.assertIn("PYTHONPATH", env)
 
     def test_run_picker_relaunches_after_a_language_change(self):
         fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
         fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: i18n.LANGUAGE_RESTART_CODE)
-        with mock.patch.dict(sys.modules, {"wpe_linux.gtk_common": fake_common,
-                                           "wpe_linux.gtk_picker": fake_picker}), \
+        with mock.patch.dict(sys.modules, {"wallora.gtk_common": fake_common,
+                                           "wallora.gtk_picker": fake_picker}), \
                 mock.patch.object(picker_launch, "_relaunch_picker", return_value=0) as relaunch:
             self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
         relaunch.assert_called_once()
@@ -144,8 +144,8 @@ class LanguageRestartTest(unittest.TestCase):
     def test_run_picker_returns_normal_exit_codes_unchanged(self):
         fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
         fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: 0)
-        with mock.patch.dict(sys.modules, {"wpe_linux.gtk_common": fake_common,
-                                           "wpe_linux.gtk_picker": fake_picker}), \
+        with mock.patch.dict(sys.modules, {"wallora.gtk_common": fake_common,
+                                           "wallora.gtk_picker": fake_picker}), \
                 mock.patch.object(picker_launch, "_relaunch_picker") as relaunch:
             self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
         relaunch.assert_not_called()

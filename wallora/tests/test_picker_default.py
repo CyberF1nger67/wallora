@@ -1,21 +1,21 @@
-"""Окно выбора: только GTK 4. Без PyGObject или дисплея команда завершается с ошибкой."""
+"""Picker window: GTK 4 only. Without PyGObject or a display the command exits with an error."""
 
 import sys
 import types
 import unittest
 from unittest import mock
 
-from wpe_linux import picker_launch
+from wallora import picker_launch
 
 
 class PickerLaunchTests(unittest.TestCase):
     def _run(self, *, available: bool, problem=None):
         gtk_run = mock.Mock(return_value=0)
-        fake_gtk = types.ModuleType("wpe_linux.gtk_picker")  # stand in for PyGObject-only module
+        fake_gtk = types.ModuleType("wallora.gtk_picker")  # stand in for PyGObject-only module
         fake_gtk.run_gtk_picker = gtk_run
-        with mock.patch("wpe_linux.gtk_common.available", return_value=available), \
-             mock.patch("wpe_linux.gtk_common.display_problem", return_value=problem), \
-             mock.patch.dict(sys.modules, {"wpe_linux.gtk_picker": fake_gtk}), \
+        with mock.patch("wallora.gtk_common.available", return_value=available), \
+             mock.patch("wallora.gtk_common.display_problem", return_value=problem), \
+             mock.patch.dict(sys.modules, {"wallora.gtk_picker": fake_gtk}), \
              mock.patch("builtins.print") as out:
             code = picker_launch.run_picker(lambda *a, **k: {})
         return code, gtk_run, out
@@ -37,7 +37,7 @@ class PickerLaunchTests(unittest.TestCase):
         self.assertEqual(code, 1)
 
     def test_legacy_tk_setting_is_normalised_to_auto(self):
-        from wpe_linux import config
+        from wallora import config
 
         self.assertNotIn("tk", config.PICKER_CHOICES)
 

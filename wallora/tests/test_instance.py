@@ -12,12 +12,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import instance, paths
+from wallora import instance, paths
 
 
 def _fake_daemon(directory: Path, seconds: int = 300) -> subprocess.Popen:
-    """A process that looks exactly like `wpe-linux daemon` to the scanner."""
-    script = directory / "wpe-linux"
+    """A process that looks exactly like `wallora daemon` to the scanner."""
+    script = directory / "wallora"
     script.write_text(f"#!{sys.executable}\nimport time\ntime.sleep({seconds})\n", encoding="utf-8")
     script.chmod(0o755)
     proc = subprocess.Popen([str(script), "daemon", "--foreground"])
@@ -35,7 +35,7 @@ class SingleInstanceTests(unittest.TestCase):
         self.runtime = Path(self._tmp.name)
         self.env = mock.patch.dict(os.environ, {
             "XDG_RUNTIME_DIR": str(self.runtime),
-            "WPE_PIDFILE": str(self.runtime / "wpe-linux" / "daemon.pid"),
+            "WPE_PIDFILE": str(self.runtime / "wallora" / "daemon.pid"),
         })
         self.env.start()
         instance._lock_handle = None
@@ -134,7 +134,7 @@ class OrphanDaemonTests(unittest.TestCase):
 
 class ShellIsNotDaemonTests(unittest.TestCase):
     def test_shell_mentioning_daemon_is_not_matched(self):
-        shell = subprocess.Popen(["sh", "-c", "sleep 300  # wpe-linux daemon --foreground"])
+        shell = subprocess.Popen(["sh", "-c", "sleep 300  # wallora daemon --foreground"])
         try:
             time.sleep(0.2)
             self.assertFalse(instance._is_wpe_daemon(shell.pid))

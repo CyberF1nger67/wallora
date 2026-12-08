@@ -1,8 +1,8 @@
-"""Описания обоев: длинные ASCII-блоки (ссылки, base64) не попадают в подписи целиком."""
+"""Wallpaper descriptions: long ASCII blocks (links, base64) do not end up in labels in full."""
 
 import unittest
 
-from wpe_linux.pickerlogic import plain_text
+from wallora.pickerlogic import plain_text
 
 
 class PlainTextBlobTests(unittest.TestCase):

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux.config import Config, PRESETS
+from wallora.config import Config, PRESETS
 
 
 class ConfigTests(unittest.TestCase):

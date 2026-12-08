@@ -8,7 +8,7 @@ call time, so strings must be translated inside functions, not at import time.
 from __future__ import annotations
 
 LANGUAGES = ("ru", "en")
-# Код выхода пикера, означающий «перезапустить на новом языке».
+# Picker exit code meaning "restart in the new language".
 LANGUAGE_RESTART_CODE = 75
 DEFAULT_LANGUAGE = "ru"
 
@@ -74,7 +74,6 @@ _EN: dict[str, str] = {
     "Enter — применить   ·   ← / → — листать   ·   Esc — закрыть": "Enter — apply   ·   ← / → — browse   ·   Esc — close",
     "FPS на батарее": "FPS on battery",
     "KDE: показывать значки рабочего стола поверх обоев (экспериментально)": "KDE: show desktop icons over the wallpaper (experimental)",
-    "Wallpaper Engine для Linux": "Wallpaper Engine for Linux",
     "XWayland-окно (GNOME)": "XWayland window (GNOME)",
     "» на ": "» on ",
     "» с диска?": "» from disk?",
@@ -142,7 +141,7 @@ _EN: dict[str, str] = {
     "Найдено: ": "Found: ",
     "Найти": "Search",
     "Настройки": "Settings",
-    "Не найден графический дисплей. Запустите `wpe-linux picker` в графической сессии.": "No graphical display found. Run `wpe-linux picker` in a graphical session.",
+    "Не найден графический дисплей. Запустите `wallora picker` в графической сессии.": "No graphical display found. Run `wallora picker` in a graphical session.",
     "Не реагировать": "Ignore",
     "Не удалось выполнить команду": "The command failed",
     "Не удалось загрузить свойства.": "Could not load properties.",

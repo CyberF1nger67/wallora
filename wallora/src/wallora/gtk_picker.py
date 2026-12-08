@@ -1,10 +1,10 @@
-"""Окно выбора обоев на GTK 4: работает нативно на Wayland (и на X11).
+"""Wallpaper picker window on GTK 4: runs natively on Wayland (and on X11).
 
-Окно работает поверх запросов к демону. Общие части (тема, размеры, фоновые задачи) лежат в gtk_common.py,
-магазин Workshop — в gtk_store.py, диалоги — в gtk_dialogs.py.
+The window works on top of requests to the daemon. Shared parts (theme, sizes, background tasks) live in gtk_common.py,
+the Workshop store in gtk_store.py, dialogs in gtk_dialogs.py.
 
-Тяжёлые операции (запросы к демону, декодирование превью) идут в потоках;
-обновления интерфейса попадают в главный цикл через GLib.idle_add.
+Heavy operations (daemon requests, preview decoding) run in threads;
+UI updates reach the main loop through GLib.idle_add.
 """
 
 from __future__ import annotations
@@ -25,13 +25,13 @@ from .gtk_preview import PreviewWindow
 from .gtk_store import StoreView
 from .pickerlogic import display_choices, display_label, short
 
-APP_ID = "org.wpe_linux.Picker"
+APP_ID = "org.wallora.Picker"
 
 __all__ = ["APP_ID", "GtkPicker", "available", "cover_pixbuf", "css_text", "run_gtk_picker"]
 
 
 class GtkPicker(GridMixin, DetailsMixin):
-    """Главное окно библиотеки обоев на GTK 4."""
+    """Main window of the wallpaper library on GTK 4."""
 
     def __init__(self, request: Callable[..., dict]) -> None:
         self._request = request
@@ -47,31 +47,31 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._preview: PreviewWindow | None = None
         self._status_after_load: str | None = None
         self._restart_for_language = False
-        # Фабрика диалога подтверждения; тесты подменяют её, чтобы не открывать окно.
+        # Factory for the confirmation dialog; tests replace it so no window opens.
         self.alert_factory: Callable[[], Any] = Gtk.AlertDialog
         self.app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.app.connect("activate", self._on_activate)
 
-    # ----- запуск ------------------------------------------------------
+    # ----- launch -----------------------------------------------------
 
     def run(self) -> int:
         code = self.app.run(None)
         return LANGUAGE_RESTART_CODE if self._restart_for_language else code
 
     def _on_language_changed(self, _code: str) -> None:
-        # Тексты строятся при создании окон, поэтому пикер перезапускается целиком.
+        # Texts are built when windows are created, so the picker restarts as a whole.
         self._restart_for_language = True
         self.app.quit()
 
     def _on_activate(self, app) -> None:
-        # Тёмная тема GTK: поля, переключатели и списки должны совпадать с окном.
+        # GTK dark theme: fields, switches and lists must match the window.
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         provider = Gtk.CssProvider()
         provider.load_from_string(css_text())
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        self.window = Gtk.ApplicationWindow(application=app, title=tr("Wallpaper Engine для Linux"))
+        self.window = Gtk.ApplicationWindow(application=app, title="wallora")
         self.window.add_css_class("picker")
         self.window.set_default_size(1240, 820)
         self.window.set_size_request(820, 540)
@@ -89,7 +89,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         return False
 
     def _typing(self) -> bool:
-        """Клавиши не перехватываем, пока пользователь печатает в поле ввода."""
+        """Keys are not intercepted while the user is typing in an input field."""
         focus = self.window.get_focus()
         return isinstance(focus, Gtk.Editable)
 
@@ -101,7 +101,7 @@ class GtkPicker(GridMixin, DetailsMixin):
             return True
         return False
 
-    # ----- сборка интерфейса -------------------------------------------
+    # ----- building the UI -------------------------------------------
 
     def _build(self) -> Gtk.Widget:
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -131,7 +131,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         dot.add_css_class("brand")
         dot.set_markup(f'<span foreground="{theme.ACCENT}">●</span>')
         title_row.append(dot)
-        title = Gtk.Label(label="Wallpaper Engine", xalign=0)
+        title = Gtk.Label(label="wallora", xalign=0)
         title.add_css_class("brand")
         title_row.append(title)
         badge = Gtk.Label(label="LINUX")
@@ -206,7 +206,7 @@ class GtkPicker(GridMixin, DetailsMixin):
 
     _NAV_KEYS = ("Left", "Right", "Up", "Down", "Home", "End", "Page_Up", "Page_Down")
 
-    # ----- свойства обоев ----------------------------------------------
+    # ----- wallpaper properties ----------------------------------------
 
     def _build_footer(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -224,12 +224,12 @@ class GtkPicker(GridMixin, DetailsMixin):
         bar.append(self.hint)
         return bar
 
-    # ----- фоновые задачи ----------------------------------------------
+    # ----- background tasks --------------------------------------------
 
     def _set_status(self, text: str) -> None:
         self.status.set_text(text)
 
-    # ----- библиотека --------------------------------------------------
+    # ----- library -----------------------------------------------------
 
     def reload(self) -> None:
         self._set_status(tr("Загрузка библиотеки…"))
@@ -279,9 +279,9 @@ class GtkPicker(GridMixin, DetailsMixin):
     def _on_display_changed(self) -> None:
         self._update_buttons()
 
-    # ----- превью -------------------------------------------------------
+    # ----- preview -----------------------------------------------------
 
-    # ----- выбор и действия ---------------------------------------------
+    # ----- selection and actions ---------------------------------------
 
     def apply_selected(self) -> None:
         entry = self._selected
@@ -339,7 +339,7 @@ class GtkPicker(GridMixin, DetailsMixin):
             try:
                 choice = dlg.choose_finish(result)
             except GLib.Error:
-                return  # диалог закрыт без ответа
+                return  # dialog closed without an answer
             if choice != 1:
                 return
             self._run_delete(ref, title)
@@ -354,16 +354,16 @@ class GtkPicker(GridMixin, DetailsMixin):
 
         def done(_result) -> None:
             self._selected = None
-            # Итог удаления показываем после перезагрузки библиотеки, иначе её статус его затрёт.
+            # Show the deletion result after reloading the library, otherwise its status would overwrite it.
             self._status_after_load = f"{tr('Удалено: ')}{title}"
             self.reload()
 
         run_background_checked(work, done, self._set_status)
 
-    # ----- предпросмотр ---------------------------------------------------
+    # ----- preview ---------------------------------------------------
 
     def open_preview(self) -> None:
-        """Пробел или клик по превью: полноэкранный просмотр текущих обоев."""
+        """Space or click on a preview: fullscreen view of the current wallpaper."""
         if self._typing() or self._store_visible or self._selected is None:
             return
         entries = self._visible_entries()
@@ -389,13 +389,13 @@ class GtkPicker(GridMixin, DetailsMixin):
             self._preview = None
         self.apply_selected()
 
-    # ----- скачать по ссылке ---------------------------------------------
+    # ----- download by link -------------------------------------------
 
     def download_by_link(self) -> None:
-        """Спрашивает ссылку Workshop и передаёт её Steam (в фоне)."""
+        """Asks for a Workshop link and passes it to Steam (in the background)."""
 
         def submit(text: str) -> None:
-            from .workshop import open_workshop_item  # имя берётся при отправке, а не при открытии
+            from .workshop import open_workshop_item  # the name is read on submit, not on open
 
             def done(result, error) -> None:
                 if error is not None:
@@ -408,10 +408,10 @@ class GtkPicker(GridMixin, DetailsMixin):
 
         self._link_window = open_link_window(self.window, submit)
 
-    # ----- магазин -------------------------------------------------------
+    # ----- store -------------------------------------------------------
 
     def toggle_store(self) -> None:
-        """Переключает окно между библиотекой и магазином Workshop."""
+        """Switches the window between the library and the Workshop store."""
         if self._store_view is None:
             self._store_view = StoreView(self._set_status, self._on_store_installed)
             self._pages.add_named(self._store_view.root, "store")
@@ -427,10 +427,10 @@ class GtkPicker(GridMixin, DetailsMixin):
             self._store_visible = True
             self._store_view.show()
 
-    # ----- общие настройки ----------------------------------------------
+    # ----- global settings --------------------------------------------
 
     def open_global_settings(self) -> None:
-        """Открывает настройки один раз: повторный клик поднимает уже открытое окно."""
+        """Opens settings once: a repeated click raises the already open window."""
         existing = self._settings_window
         if existing is not None and existing.window.get_visible():
             existing.window.present()
@@ -453,7 +453,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._set_status(tr("Общие настройки сохранены и применены."))
 
     def _on_steam_key_changed(self) -> None:
-        # Магазин, открытый сейчас, перечитывается с новым ключом; иначе он перечитается при показе.
+        # The store that is open now is reloaded with the new key; otherwise it reloads when shown.
         if self._store_visible and self._store_view is not None:
             self._store_view.reload()
 
@@ -475,7 +475,7 @@ def _button_child(text: str, icon: str) -> Gtk.Widget:
 
 
 def run_gtk_picker(request: Callable[..., dict]) -> int:
-    """Точка входа: открывает окно на GTK 4 или сообщает, почему не получилось."""
+    """Entry point: opens the GTK 4 window or reports why that failed."""
     if not available():
         print(f"{tr('Для окна на GTK нужен PyGObject и GTK 4: ')}{GTK_ERROR}")
         return 1

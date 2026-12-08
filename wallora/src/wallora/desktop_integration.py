@@ -22,7 +22,7 @@ from . import engine as engine_mod
 from . import kde_icons as kde_mod
 from .config import Config
 
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 
 # Seconds between attempts when Plasma refuses requests (e.g. right after login).
 KDE_RETRY_SECONDS = 15.0
@@ -125,5 +125,5 @@ class DesktopIntegration:
         if result.get("action") == "enabled":
             LOG.info("Enabled desktop icons extension %s", result.get("target"))
         elif result.get("action") == "missing":
-            LOG.warning("No desktop icons extension is enabled; run `wpe-linux icons`")
+            LOG.warning("No desktop icons extension is enabled; run `wallora icons`")
         return result

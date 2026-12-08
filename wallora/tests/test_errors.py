@@ -6,12 +6,12 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import ipc, workshop_store
-from wpe_linux.catalog import CatalogError
-from wpe_linux.engine import EngineError
-from wpe_linux.errors import WpeError
-from wpe_linux.protocol import ControlError
-from wpe_linux.workshop_store import StoreError
+from wallora import ipc, workshop_store
+from wallora.catalog import CatalogError
+from wallora.engine import EngineError
+from wallora.errors import WpeError
+from wallora.protocol import ControlError
+from wallora.workshop_store import StoreError
 
 
 class HierarchyTests(unittest.TestCase):
@@ -39,7 +39,7 @@ class SocketHandlerLoggingTests(unittest.TestCase):
         def dispatch(request):
             raise ControlError("set: missing 'key'")
 
-        with self.assertLogs("wpe-linux.ipc", level="DEBUG") as logs:
+        with self.assertLogs("wallora.ipc", level="DEBUG") as logs:
             response = _handle(b'{"cmd": "set"}\n', dispatch)
         self.assertFalse(response["ok"])
         self.assertEqual(response["error"], "set: missing 'key'")
@@ -54,7 +54,7 @@ class SocketHandlerLoggingTests(unittest.TestCase):
         def dispatch(request):
             raise KeyError("bug")
 
-        with self.assertLogs("wpe-linux.ipc", level="ERROR") as logs:
+        with self.assertLogs("wallora.ipc", level="ERROR") as logs:
             response = _handle(b'{"cmd": "status"}\n', dispatch)
         self.assertFalse(response["ok"])
         self.assertEqual(response["error_type"], "KeyError")
@@ -63,8 +63,8 @@ class SocketHandlerLoggingTests(unittest.TestCase):
 
 class StoreInstalledLoggingTests(unittest.TestCase):
     def test_failure_is_logged_and_gives_empty_set(self):
-        with mock.patch("wpe_linux.steam.discover", side_effect=OSError("unreadable")), \
-             self.assertLogs("wpe-linux.store", level="DEBUG") as logs:
+        with mock.patch("wallora.steam.discover", side_effect=OSError("unreadable")), \
+             self.assertLogs("wallora.store", level="DEBUG") as logs:
             self.assertEqual(workshop_store.installed_item_ids(), set())
         self.assertIn("Cannot read installed Steam items", logs.output[0])
 

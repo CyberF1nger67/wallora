@@ -1,6 +1,6 @@
 import unittest
 
-from wpe_linux.niri_stream import NiriWatcher
+from wallora.niri_stream import NiriWatcher
 
 OUTPUTS = {"DP-1": {"logical": {"width": 1920, "height": 1080}}}
 

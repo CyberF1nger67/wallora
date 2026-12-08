@@ -15,7 +15,7 @@ from .errors import WpeError
 from .protocol import PROTOCOL_VERSION, Command, ControlError, command_for, parse_fields
 
 
-LOG = logging.getLogger("wpe-linux.ipc")
+LOG = logging.getLogger("wallora.ipc")
 MAX_REQUEST = 4 * 1024 * 1024
 
 

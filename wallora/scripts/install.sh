@@ -2,13 +2,13 @@
 #
 # Install Wallpaper Engine for Linux (Steam Edition) for the current user.
 #
-# Этап обёртки и службы. Основная точка входа — ./install.sh в корне проекта:
-# он ставит пакеты, применяет патчи, собирает движок и затем вызывает этот скрипт.
-# Запускать этот файл напрямую нужно только для переустановки службы или обёртки.
+# Wrapper and service stage. The main entry point is ./install.sh in the project root:
+# it installs packages, applies patches, builds the engine, and then calls this script.
+# Run this file directly only to reinstall the service or the wrapper.
 #
 # It does NOT copy or re-download wallpapers.  It installs:
-#   * the linux-wallpaperengine renderer under ~/.local/opt/wpe-linux/engine
-#   * the wpe-linux / wpe-linux commands under ~/.local/bin
+#   * the linux-wallpaperengine renderer under ~/.local/opt/wallora/engine
+#   * the wallora / wallora commands under ~/.local/bin
 #   * the XWayland desktop helper
 #   * a systemd user service (login/reboot restore)
 #   * the optional GNOME Shell extension
@@ -16,7 +16,7 @@
 # Usage:
 #   ./scripts/install.sh                 # build renderer if needed, install
 #   ./scripts/install.sh --install-deps  # also run the dnf commands with sudo
-#   ./scripts/install.sh --install-deps --no-picker-deps  # без пакетов окна выбора (их ставит install.sh в корне)
+#   ./scripts/install.sh --install-deps --no-picker-deps  # without picker packages (install.sh in the root installs them)
 #   ./scripts/install.sh --skip-engine   # use an existing renderer
 #   ./scripts/install.sh --engine-dir DIR
 #   ./scripts/install.sh --start         # start the service immediately
@@ -26,12 +26,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PREFIX="${PREFIX:-$HOME/.local}"
-DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/wpe-linux"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/wpe-linux"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/wallora"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/wallora"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
-UNIT="$UNIT_DIR/wpe-linux.service"
-EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/wpe-linux@local"
-ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
+UNIT="$UNIT_DIR/wallora.service"
+EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/wallora@local"
+ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
 
 DO_DEPS=0
 NO_PICKER_DEPS=0
@@ -81,13 +81,13 @@ fi
 
 if [[ "$UNINSTALL" == "1" ]]; then
     say "Stopping and disabling the user service"
-    systemctl --user stop wpe-linux.service 2>/dev/null || true
-    systemctl --user disable wpe-linux.service 2>/dev/null || true
-    rm -f "$UNIT" "$PREFIX/bin/wpe-linux" "$PREFIX/bin/wpe-x11-helper"
+    systemctl --user stop wallora.service 2>/dev/null || true
+    systemctl --user disable wallora.service 2>/dev/null || true
+    rm -f "$UNIT" "$PREFIX/bin/wallora" "$PREFIX/bin/wpe-x11-helper"
     systemctl --user daemon-reload 2>/dev/null || true
     rm -rf "$DATA_DIR" "$EXT_DIR"
     if [[ "$PURGE" == "1" ]]; then
-        rm -rf "$CONFIG_DIR" "${XDG_STATE_HOME:-$HOME/.local/state}/wpe-linux"
+        rm -rf "$CONFIG_DIR" "${XDG_STATE_HOME:-$HOME/.local/state}/wallora"
         say "Removed configuration and state as well."
     else
         say "Kept $CONFIG_DIR (use --purge to remove it)."
@@ -138,7 +138,7 @@ RUNTIME_PACKAGES=(
 )
 
 
-# Пакеты окна выбора ставит установщик в корне (он спрашивает, какие окна нужны).
+# The root installer installs the picker packages (it asks which windows are needed).
 if [[ "$NO_PICKER_DEPS" == "1" ]]; then
     PICKER_PACKAGES=(python3-gobject)
     _filtered=()
@@ -210,16 +210,16 @@ say "Renderer: $ENGINE_BIN"
 # ---------------------------------------------------------------------------
 # python package and launchers
 
-# Переустановка останавливает всё, что связано с wpe-linux: демон, рендереры,
-# вспомогательный помощник и открытые окна выбора (GTK). Они держат старый
-# код в памяти, поэтому без остановки обновление не вступает в силу. Если демон
-# работал, он запускается снова, чтобы обои вернулись. Окна выбора сами не открываются.
+# Reinstalling stops everything related to wallora: the daemon, renderers,
+# the helper, and open picker windows (GTK). They keep the old
+# code in memory, so without stopping the update does not take effect. If the daemon
+# was running, it is started again so the wallpapers come back. Picker windows are not opened automatically.
 WAS_RUNNING=0
 
-# Процессы ищем по argv программы, а не по тексту командной строки: поиск
-# `pkill -f "wpe-linux"` задевает и оболочку, в которой выполняется установщик.
-# Аргументы: необязательная команда (daemon, picker, ...) — без неё совпадает любая.
-wpe_linux_pids() {
+# Processes are matched by the program's argv, not by the command-line text: searching
+# with `pkill -f "wallora"` would also hit the shell that runs the installer.
+# Arguments: an optional command (daemon, picker, ...); without it, any command matches.
+wallora_pids() {
     local want="${1:-}" dir pid i name next
     local -a args
     for dir in /proc/[0-9]*; do
@@ -229,8 +229,8 @@ wpe_linux_pids() {
         for i in 0 1 2; do
             name="${args[$i]:-}"
             name="${name##*/}"
-            if [[ "$name" == "wpe-linux" ]] \
-                || [[ "$name" == "wpe_linux" && $i -ge 1 && "${args[$((i - 1))]:-}" == "-m" ]]; then
+            if [[ "$name" == "wallora" ]] \
+                || [[ "$name" == "wallora" && $i -ge 1 && "${args[$((i - 1))]:-}" == "-m" ]]; then
                 next="${args[$((i + 1))]:-}"
                 if [[ -z "$want" || "$next" == "$want" ]]; then echo "$pid"; fi
                 break
@@ -240,7 +240,7 @@ wpe_linux_pids() {
     return 0
 }
 
-# Процессы по имени программы (рендерер, помощник): имя файла первого аргумента.
+# Processes by program name (renderer, helper): the file name of the first argument.
 named_pids() {
     local want="$1" dir pid a0 a1
     for dir in /proc/[0-9]*; do
@@ -248,18 +248,18 @@ named_pids() {
         [[ "$pid" == "$$" ]] && continue
         a0="$(tr '\0' '\n' < "$dir/cmdline" 2>/dev/null | sed -n 1p)" || continue
         a1="$(tr '\0' '\n' < "$dir/cmdline" 2>/dev/null | sed -n 2p)" || continue
-        # Бинарник: имя в argv[0]. Скрипт (#!/usr/bin/env bash): имя в argv[1].
+        # Binary: name in argv[0]. Script (#!/usr/bin/env bash): name in argv[1].
         if [[ "${a0##*/}" == "$want" || "${a1##*/}" == "$want" ]]; then echo "$pid"; fi
     done
     return 0
 }
 
 stop_everything() {
-    systemctl --user stop wpe-linux.service 2>/dev/null || true
+    systemctl --user stop wallora.service 2>/dev/null || true
     local pids
-    pids="$( { wpe_linux_pids; named_pids linux-wallpaperengine; named_pids wpe-x11-helper; } | sort -u || true )"
+    pids="$( { wallora_pids; named_pids linux-wallpaperengine; named_pids wpe-x11-helper; } | sort -u || true )"
     [[ -n "$pids" ]] || return 0
-    say "Останавливаю запущенное от wpe-linux (демон, рендереры, окна выбора): $(echo $pids)"
+    say "Останавливаю запущенное от wallora (демон, рендереры, окна выбора): $(echo $pids)"
     kill -TERM $pids 2>/dev/null || true
     local _ alive
     for _ in $(seq 1 30); do
@@ -271,16 +271,16 @@ stop_everything() {
     for pid in $alive; do kill -KILL "$pid" 2>/dev/null || true; done
 }
 
-if systemctl --user is-active --quiet wpe-linux.service 2>/dev/null || [[ -n "$(wpe_linux_pids daemon)" ]]; then
+if systemctl --user is-active --quiet wallora.service 2>/dev/null || [[ -n "$(wallora_pids daemon)" ]]; then
     WAS_RUNNING=1
 fi
 stop_everything
 
 mkdir -p "$DATA_DIR"
 say "Installing Python package to $DATA_DIR"
-rm -rf "$DATA_DIR/wpe_linux"
-cp -a "$ROOT/src/wpe_linux" "$DATA_DIR/"
-find "$DATA_DIR/wpe_linux" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
+rm -rf "$DATA_DIR/wallora"
+cp -a "$ROOT/src/wallora" "$DATA_DIR/"
+find "$DATA_DIR/wallora" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 
 mkdir -p "$PREFIX/bin"
 write_launcher() {
@@ -290,29 +290,29 @@ write_launcher() {
 import os
 import sys
 
-# Child processes (the daemon re-executes itself with -m wpe_linux) inherit PYTHONPATH.
+# Child processes (the daemon re-executes itself with -m wallora) inherit PYTHONPATH.
 os.environ["PYTHONPATH"] = os.pathsep.join(p for p in ["$DATA_DIR", os.environ.get("PYTHONPATH", "")] if p)
 sys.path.insert(0, "$DATA_DIR")
-from wpe_linux.cli import main
+from wallora.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())
 EOF
     chmod 755 "$PREFIX/bin/$name"
 }
-write_launcher wpe-linux
+write_launcher wallora
 # The old second command name is gone; remove a launcher left by an earlier install.
 rm -f "$PREFIX/bin/wallpaperctl"
 
-# Application menu entry ("Пуск" / app launcher) that opens the picker.
+# Application menu entry ("Start" / app launcher) that opens the picker.
 APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$APPS_DIR"
-cat > "$APPS_DIR/wpe-linux.desktop" <<DESKTOP
+cat > "$APPS_DIR/wallora.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=wpe-linux
+Name=wallora
 Comment=Обои Wallpaper Engine из Steam
-Exec=$PREFIX/bin/wpe-linux picker
+Exec=$PREFIX/bin/wallora picker
 Icon=preferences-desktop-wallpaper
 Terminal=false
 Categories=Settings;DesktopSettings;
@@ -343,19 +343,19 @@ fi
 
 say "Installing systemd user service"
 mkdir -p "$UNIT_DIR"
-sed "s|@WPE_BIN@|$PREFIX/bin/wpe-linux|g" \
-    "$ROOT/packaging/systemd/wpe-linux.service.in" > "$UNIT"
+sed "s|@WPE_BIN@|$PREFIX/bin/wallora|g" \
+    "$ROOT/packaging/systemd/wallora.service.in" > "$UNIT"
 systemctl --user daemon-reload 2>/dev/null || true
 # Make the graphical session environment visible to the user manager so the
 # daemon can find the Wayland socket even when it starts with the session.
 systemctl --user import-environment \
     WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR NIRI_SOCKET \
     2>/dev/null || true
-if systemctl --user enable wpe-linux.service >/dev/null 2>&1; then
-    say "Enabled wpe-linux.service (starts on login)"
+if systemctl --user enable wallora.service >/dev/null 2>&1; then
+    say "Enabled wallora.service (starts on login)"
 else
     warn "Could not enable the user service. Start it manually with:"
-    warn "  systemctl --user start wpe-linux.service"
+    warn "  systemctl --user start wallora.service"
 fi
 
 # ---------------------------------------------------------------------------
@@ -370,12 +370,12 @@ fi
 if [[ "$GNOME_EXT" == "yes" ]]; then
     say "Installing GNOME Shell extension"
     mkdir -p "$EXT_DIR"
-    cp -a "$ROOT/gnome_extension/wpe-linux@local/." "$EXT_DIR/"
+    cp -a "$ROOT/gnome_extension/wallora@local/." "$EXT_DIR/"
     if have gnome-extensions; then
-        gnome-extensions enable wpe-linux@local 2>/dev/null || true
+        gnome-extensions enable wallora@local 2>/dev/null || true
         warn "Log out and back in (on Wayland) so GNOME Shell loads the extension."
     else
-        warn "Install gnome-shell's gnome-extensions tool, then enable wpe-linux@local."
+        warn "Install gnome-shell's gnome-extensions tool, then enable wallora@local."
     fi
 fi
 
@@ -384,7 +384,7 @@ fi
 
 if [[ "$GNOME_EXT" == "yes" ]]; then
     say "Checking GNOME desktop icons extension"
-    "$PREFIX/bin/wpe-linux" icons || warn "Desktop icons are not active yet (see the message above)."
+    "$PREFIX/bin/wallora" icons || warn "Desktop icons are not active yet (see the message above)."
 fi
 
 # ---------------------------------------------------------------------------
@@ -392,17 +392,17 @@ fi
 
 mkdir -p "$CONFIG_DIR"
 if [[ ! -f "$CONFIG_DIR/config.json" ]]; then
-    "$PREFIX/bin/wpe-linux" info >/dev/null 2>&1 || true
+    "$PREFIX/bin/wallora" info >/dev/null 2>&1 || true
 fi
 
 if [[ "$START" == "1" ]]; then
     say "Starting the daemon"
-    "$PREFIX/bin/wpe-linux" start || warn "The daemon did not start; run `wpe-linux doctor`."
+    "$PREFIX/bin/wallora" start || warn "The daemon did not start; run `wallora doctor`."
 elif [[ "$WAS_RUNNING" == "1" ]]; then
     say "Возвращаю демон (он был запущен до переустановки)"
-    systemctl --user start wpe-linux.service 2>/dev/null \
-        || "$PREFIX/bin/wpe-linux" start \
-        || warn "Демон не запустился; запустите вручную: wpe-linux start"
+    systemctl --user start wallora.service 2>/dev/null \
+        || "$PREFIX/bin/wallora" start \
+        || warn "Демон не запустился; запустите вручную: wallora start"
 fi
 
 cat <<EOF
@@ -412,13 +412,13 @@ $(say "Installation complete")
 Next steps:
   1. Subscribe to wallpapers in Steam -> Wallpaper Engine Workshop.
   2. Let Steam download them (Steam -> Downloads).  Check with:
-       wpe-linux list --missing
+       wallora list --missing
   3. Assign a wallpaper to every monitor:
-       wpe-linux apply <workshop-id-or-title> --display all
+       wallora apply <workshop-id-or-title> --display all
   4. Check the result:
-       wpe-linux status
-       wpe-linux doctor
+       wallora status
+       wallora doctor
 
 The daemon is enabled as a systemd user service and restores your assignments
-at login.  Log files: ${XDG_STATE_HOME:-$HOME/.local/state}/wpe-linux/logs/
+at login.  Log files: ${XDG_STATE_HOME:-$HOME/.local/state}/wallora/logs/
 EOF

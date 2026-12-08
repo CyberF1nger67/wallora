@@ -2,8 +2,8 @@
 
 import unittest
 
-from wpe_linux import config
-from wpe_linux.options import OPTIONS, coerce_option
+from wallora import config
+from wallora.options import OPTIONS, coerce_option
 
 
 class RegistryKeySetsTest(unittest.TestCase):
@@ -88,7 +88,7 @@ class SettingsSchemaTest(unittest.TestCase):
     """The settings page is built from the registry; labels must match it."""
 
     def setUp(self):
-        from wpe_linux import settings_schema
+        from wallora import settings_schema
 
         self.schema = settings_schema
 

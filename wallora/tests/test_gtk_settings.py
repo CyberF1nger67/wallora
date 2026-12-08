@@ -1,6 +1,6 @@
 """GTK 4 global settings window: modes, field values, saving and the Steam page.
 
-Ответы демона подменяются. Нужны GTK 4 и дисплей; без них тесты пропускаются.
+Daemon replies are replaced. GTK 4 and a display are required; without them the tests are skipped.
 """
 
 from __future__ import annotations
@@ -8,9 +8,9 @@ from __future__ import annotations
 import os
 import unittest
 
-from wpe_linux import gtk_common
-from wpe_linux.config import PRESETS
-from wpe_linux.settings_schema import GROUPS, MODE_LABELS
+from wallora import gtk_common
+from wallora.config import PRESETS
+from wallora.settings_schema import GROUPS, MODE_LABELS
 
 HAVE_GTK = gtk_common.available()
 HAVE_DISPLAY = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
@@ -36,7 +36,7 @@ class SettingsRequest:
 @unittest.skipUnless(HAVE_GTK and HAVE_DISPLAY, "needs GTK 4 and a display")
 class GlobalSettingsTests(unittest.TestCase):
     def setUp(self) -> None:
-        from wpe_linux.gtk_dialogs import GlobalSettingsWindow
+        from wallora.gtk_dialogs import GlobalSettingsWindow
 
         self.request = SettingsRequest()
         self.saved_results: list[dict] = []
@@ -51,7 +51,7 @@ class GlobalSettingsTests(unittest.TestCase):
         return self.window._form
 
     def test_opens_on_mode_page_with_detected_mode(self) -> None:
-        self.assertEqual(self.window._mode_dropdown.get_selected(), 1)  # «Баланс»
+        self.assertEqual(self.window._mode_dropdown.get_selected(), 1)  # "Balanced"
         self.assertEqual(self.window._stack.get_visible_child_name(), "mode")
         self.assertEqual(self.window._nav.get_selected_row().page, "mode")
 
@@ -106,7 +106,7 @@ class GlobalSettingsTests(unittest.TestCase):
                 child = child.get_next_sibling()
             return None
 
-        from wpe_linux.gtk_dialogs import SteamKeyBox
+        from wallora.gtk_dialogs import SteamKeyBox
 
         self.assertIsNotNone(find(steam, SteamKeyBox))
 

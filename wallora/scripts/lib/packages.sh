@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Общие пакеты и помощники для установщиков (./install.sh и wpe-linux/scripts/install.sh).
-# Подключается через `source`; сам ничего не делает.
+# Shared packages and helpers for the installers (./install.sh and wallora/scripts/install.sh).
+# Included via `source`; it does nothing by itself.
 #
-# Владелец списка пакетов сборки движка — этот файл. Функции, которые вызывают
-# команды с правами, используют переменные SUDO и (если есть) функцию run из
-# вызывающего скрипта, чтобы работал --dry-run.
+# This file owns the list of engine build packages. Functions that run
+# privileged commands use the SUDO variable and, if present, the run function from
+# the calling script, so that --dry-run works.
 
-# Пакеты для сборки linux-wallpaperengine (Fedora).
+# Packages for building linux-wallpaperengine (Fedora).
 ENGINE_BUILD_PACKAGES=(
     alsa-lib-devel cmake dbus-devel ffmpeg-free-devel fftw-devel freeglut-devel
     freetype-devel gcc gcc-c++ git glew-devel glfw-devel glm-devel gmp-devel gtk3
@@ -18,7 +18,7 @@ ENGINE_BUILD_PACKAGES=(
     zlib-ng-compat-devel
 )
 
-# Семейство пакетного менеджера: dnf, apt или none. WPE_PKG_FAMILY переопределяет (для проверок).
+# Package manager family: dnf, apt or none. WPE_PKG_FAMILY overrides it (for tests).
 pkg_family() {
     if [[ -n "${WPE_PKG_FAMILY:-}" ]]; then
         echo "$WPE_PKG_FAMILY"
@@ -31,13 +31,13 @@ pkg_family() {
     fi
 }
 
-# Запуск команды через run() вызывающего скрипта (если она есть), иначе напрямую.
+# Runs a command through the caller's run() (if it exists), otherwise directly.
 pkg_run() {
     if declare -F run >/dev/null 2>&1; then run "$@"; else "$@"; fi
 }
 
-# RPM Fusion (Fedora): подключает репозиторий и ставит полные кодеки для видеообоев
-# и заголовки mpv, которые нужны сборке движка. Вызывается только на dnf.
+# RPM Fusion (Fedora): enables the repository and installs full codecs for video wallpapers
+# and the mpv headers that the engine build needs. Called only on dnf.
 dnf_install_rpmfusion_codecs() {
     local url="https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora 2>/dev/null || echo 40).noarch.rpm"
     pkg_run ${SUDO:-} dnf -y install "$url" || true

@@ -1,6 +1,6 @@
-"""Разделы и подписи общих настроек для окна GTK.
+"""Sections and labels of the global settings for the GTK window.
 
-Чистые данные (без GUI-библиотек): группы полей, подписи режимов и подсказки. Ключи настроек — те же, что у демона
+Pure data (no GUI libraries): field groups, mode labels and hints. Setting keys are the same as in the daemon
 (set-global / get-global).
 """
 
@@ -11,13 +11,13 @@ from typing import Any, Callable
 from .i18n import tr
 from .options import OPTIONS
 
-# Подписи полей и вариантов выбора берутся из реестра options.py.
+# Field and choice labels come from the options.py registry.
 FIELD_LABELS: dict[str, str] = {name: option.label for name, option in OPTIONS.items()}
 CHOICE_LABELS: dict[str, list[tuple[str, str]]] = {
     name: list(option.choice_labels) for name, option in OPTIONS.items() if option.kind == "choice"
 }
 
-# Разделы и порядок полей на странице настроек.
+# Sections and field order on the settings page.
 LAYOUT: list[tuple[str, list[str]]] = [
     ("Качество и память", ["render_scale", "transcode_video", "texture_quality", "texture_filter"]),
     ("Воспроизведение", ["fps", "scaling", "clamping", "hwdec", "layer"]),
@@ -25,12 +25,12 @@ LAYOUT: list[tuple[str, list[str]]] = [
     ("Интерактивность", ["interactive", "parallax", "particles"]),
     ("Паузы", ["pause_on_fullscreen", "pause_on_window", "fullscreen_action", "fullscreen_pause_only_active"]),
     ("Экономия ресурсов", ["battery_action", "battery_fps", "pause_on_lock", "pause_on_idle", "low_priority"]),
-    ("Система", ["backend", "desktop_icons", "fullscreen_check"]),  # kde_icons: экспериментально, см. CLI/конфиг
+    ("Система", ["backend", "desktop_icons", "fullscreen_check"]),  # kde_icons: experimental, see CLI/config
 ]
 
 
 def _build_groups() -> list[tuple[str, list[tuple]]]:
-    """Собирает GROUPS в прежнем виде: (ключ, подпись, вид, параметры)."""
+    """Builds GROUPS in their previous form: (key, label, kind, parameters)."""
     groups: list[tuple[str, list[tuple]]] = []
     for title, keys in LAYOUT:
         rows: list[tuple] = []
@@ -70,7 +70,7 @@ MODE_HINTS = {
 
 
 def detect_mode(current: dict[str, Any]) -> str:
-    """Определяет, какому режиму соответствуют текущие общие настройки."""
+    """Determines which mode matches the current global settings."""
     from .config import PRESETS
 
     for name, values in PRESETS.items():

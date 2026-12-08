@@ -1,6 +1,6 @@
 """GTK 4 fullscreen preview: keys, wrapping, sync with the grid and applying.
 
-Нужны GTK 4 и дисплей; без них тесты пропускаются.
+GTK 4 and a display are required; without them the tests are skipped.
 """
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux import gtk_common, gtk_picker
-from wpe_linux.gtk_preview import PreviewWindow
+from wallora import gtk_common, gtk_picker
+from wallora.gtk_preview import PreviewWindow
 from tests.test_gtk_picker import FakeRequest, pump_until, write_jpeg
 
 HAVE_GTK = gtk_common.available()
@@ -73,10 +73,10 @@ class PreviewTests(unittest.TestCase):
 
     def test_arrows_wrap_and_move_grid_selection(self) -> None:
         preview = self._open(0)
-        preview._on_key(None, key("Left"), 0, 0)  # 0 → последний
+        preview._on_key(None, key("Left"), 0, 0)  # 0 → last
         self.assertEqual(preview.index, 2)
         self.assertEqual(self.picker._selected["title"], "Night city")
-        preview._on_key(None, key("Right"), 0, 0)  # последний → 0
+        preview._on_key(None, key("Right"), 0, 0)  # last → 0
         self.assertEqual(preview.index, 0)
         self.assertEqual(self.picker._selected["title"], "Rain")
 

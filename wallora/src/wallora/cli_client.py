@@ -42,7 +42,7 @@ def _entrypoint(name: str) -> list[str]:
     env_path = os.environ.get("WPE_LAUNCHER")
     if env_path and Path(env_path).is_file():
         return [env_path]
-    return [sys.executable, "-m", "wpe_linux"]
+    return [sys.executable, "-m", "wallora"]
 
 
 def _running() -> bool:
@@ -54,7 +54,7 @@ def ensure_daemon(quiet: bool = False) -> bool:
     paths.ensure_runtime_dirs()
     if _running():
         return True
-    command = _entrypoint("wpe-linux") + ["daemon", "--foreground"]
+    command = _entrypoint("wallora") + ["daemon", "--foreground"]
     paths.log_dir().mkdir(parents=True, exist_ok=True)
     log_path = paths.log_dir() / "daemon.log"
     log = open(log_path, "ab", buffering=0)
@@ -99,7 +99,7 @@ def request(command: str, auto_start: bool = False, **payload) -> dict:
     """
     if not _running():
         if not auto_start:
-            raise SystemExit(paint("wpe-linux is not running. Start it with `wpe-linux start`.", WARN))
+            raise SystemExit(paint("wallora is not running. Start it with `wallora start`.", WARN))
         if not ensure_daemon():
             raise SystemExit(1)
     try:
@@ -165,7 +165,7 @@ def _print_steam_summary(steam: dict) -> None:
 
 def _print_status(result: dict) -> None:
     print(
-        f"{paint('wpe-linux', BOLD)} {result.get('version')}   "
+        f"{paint('wallora', BOLD)} {result.get('version')}   "
         f"pid {result.get('pid')}   uptime {result.get('uptime')}s   "
         f"backend {paint(str(result.get('backend')), BOLD)}"
     )

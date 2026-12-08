@@ -2,7 +2,7 @@
 
 import unittest
 
-from wpe_linux.pickerlogic import cover_geometry
+from wallora.pickerlogic import cover_geometry
 
 
 class CoverGeometryTest(unittest.TestCase):

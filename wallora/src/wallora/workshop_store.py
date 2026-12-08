@@ -22,7 +22,7 @@ from typing import Any
 from . import paths
 from .errors import WpeError
 
-LOG = logging.getLogger("wpe-linux.store")
+LOG = logging.getLogger("wallora.store")
 
 WORKSHOP_APP_ID = "431960"
 QUERY_URL = "https://api.steampowered.com/IPublishedFileService/QueryFiles/v1/"
@@ -112,7 +112,7 @@ def save_api_key(text: str | None) -> Path:
 
 
 def key_hint() -> str | None:
-    """Последние четыре символа сохранённого ключа: сам ключ в окнах не показываем."""
+    """Last four characters of the saved key: the key itself is not shown in windows."""
     if not has_saved_key():
         return None
     try:
@@ -123,10 +123,10 @@ def key_hint() -> str | None:
 
 
 def verify_api_key(text: str | None = None, timeout: float = 15.0) -> None:
-    """Проверяет ключ одним коротким запросом к Steam.
+    """Checks the key with one short request to Steam.
 
-    Если текст не передан, проверяется сохранённый (или переменная окружения) ключ.
-    При неудаче бросает StoreError с понятным пояснением.
+    If no text is given, the saved key (or the environment variable) is checked.
+    On failure it raises StoreError with a clear explanation.
     """
     if text is not None and text.strip():
         key = normalize_api_key(text)

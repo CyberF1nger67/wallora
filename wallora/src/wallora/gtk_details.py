@@ -1,4 +1,4 @@
-"""Панель свойств обоев GTK 4: описание, поля свойств, сохранение."""
+"""Wallpaper properties panel on GTK 4: description, property fields, saving."""
 
 from __future__ import annotations
 from .i18n import tr
@@ -16,7 +16,7 @@ from .pickerlogic import TYPE_NAMES, plain_text, property_field
 
 
 class DetailsMixin:
-    """Методы, которые GtkPicker берёт через наследование (состояние — на экземпляре)."""
+    """Methods that GtkPicker inherits (state is kept on the instance)."""
 
     def _build_sidebar(self) -> Gtk.Widget:
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -39,9 +39,9 @@ class DetailsMixin:
         self.preview.add_controller(click)
         panel.append(clipped(self.preview, PREVIEW_W, PREVIEW_H))
 
-        # Заголовок переносится не больше чем на две строки и обрезается многоточием.
-        # max_width_chars задаёт натуральную ширину, поэтому длинное название не
-        # раздвигает панель (в новых GTK без него перенос считает всю строку).
+        # The title wraps to at most two lines and is cut with an ellipsis.
+        # max_width_chars sets the natural width, so a long title does not
+        # push the panel apart (in newer GTK, without it wrapping measures the whole line).
         self.title = Gtk.Label(label=tr("Ничего не выбрано"), xalign=0)
         self.title.add_css_class("brand")
         self.title.set_wrap(True)
@@ -101,13 +101,13 @@ class DetailsMixin:
         self._clear_props(tr("Выберите обои"))
         self._set_selection_enabled(False)
 
-        # Окно прокрутки с EXTERNAL по горизонтали не подстраивается под ширину
-        # содержимого: длинное название или поле свойств не растягивают сайдбар,
-        # а значит сетка слева не перестраивается при выборе другого обоя.
-        # По вертикали (NEVER) ребёнок получает всю высоту, vexpand свойств работает.
-        # Горизонтальная прокрутка выключена, а ширина задана явно: минимальная ширина
-        # окна не зависит от содержимого. Всё, что шире панели (длинная строка
-        # в описании, поле значения), обрезается, а не раздвигает окно.
+        # A scrolled window with EXTERNAL horizontal policy does not adapt to the width
+        # of its content: a long title or property field does not stretch the sidebar,
+        # so the grid on the left is not rebuilt when another wallpaper is selected.
+        # Vertically (NEVER) the child gets the full height; vexpand of the properties works.
+        # Horizontal scrolling is off and the width is set explicitly: the minimum width
+        # of the window does not depend on the content. Anything wider than the panel (a long line
+        # in the description, a value field) is clipped instead of widening the window.
         wrapper = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                      vscrollbar_policy=Gtk.PolicyType.NEVER)
         wrapper.set_propagate_natural_width(False)
@@ -140,7 +140,7 @@ class DetailsMixin:
 
         def done(info, error) -> None:
             if ref != self._props_ref:
-                return  # пользователь уже выбрал другие обои
+                return  # the user has already selected other wallpapers
             if error is not None or info is None:
                 self._clear_props(tr("Не удалось загрузить свойства."))
                 return

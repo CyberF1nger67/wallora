@@ -1,6 +1,6 @@
-"""Command line interface for wpe-linux / wpe-linux.
+"""Command line interface for wallora / wallora.
 
-Two names are installed: ``wpe-linux`` manages the daemon and ``wpe-linux``
+Two names are installed: ``wallora`` manages the daemon and ``wallora``
 is the day-to-day wallpaper controller.  Both dispatch to this module.
 """
 
@@ -79,7 +79,7 @@ def cmd_list(args: argparse.Namespace) -> int:
         rows = [[item["id"], _short(item.get("title") or "not downloaded", 50), format_size(item.get("size") or 0)] for item in missing]
         _print_table(["MISSING ID", "TITLE", "SIZE"], rows)
     if steam.get("missing_count"):
-        print(paint("Run `wpe-linux downloads` to open Steam's download manager.", DIM))
+        print(paint("Run `wallora downloads` to open Steam's download manager.", DIM))
     return 0
 
 
@@ -182,8 +182,8 @@ def cmd_status(args: argparse.Namespace) -> int:
         if args.json:
             print(json.dumps({"running": False}, indent=2))
         else:
-            print(paint("wpe-linux is not running.", WARN))
-            print("Start it with `wpe-linux daemon` or `systemctl --user start wpe-linux`.")
+            print(paint("wallora is not running.", WARN))
+            print("Start it with `wallora daemon` or `systemctl --user start wallora`.")
         return 1
     result = request("status")
     if args.json:
@@ -195,7 +195,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_start(args: argparse.Namespace) -> int:
     if ensure_daemon(quiet=False):
-        print(paint("wpe-linux is running.", OK))
+        print(paint("wallora is running.", OK))
         return 0
     return 1
 
@@ -222,7 +222,7 @@ def _unit_active() -> bool:
         return False
     try:
         result = subprocess.run(
-            ["systemctl", "--user", "is-active", "--quiet", "wpe-linux.service"],
+            ["systemctl", "--user", "is-active", "--quiet", "wallora.service"],
             check=False, timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -250,13 +250,13 @@ def cmd_stop(args: argparse.Namespace) -> int:
         # Stop through systemd: a plain exit would be restarted by Restart=on-failure
         # only if the daemon crashed, and systemd knows the unit is meant to be off.
         try:
-            subprocess.run(["systemctl", "--user", "stop", "wpe-linux.service"], check=False, timeout=30)
+            subprocess.run(["systemctl", "--user", "stop", "wallora.service"], check=False, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as exc:
             print(paint(f"systemctl did not stop the service: {exc}", ERR))
     elif _running():
         request("stop", auto_start=False)
     else:
-        print("wpe-linux is not running.")
+        print("wallora is not running.")
 
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
@@ -265,13 +265,13 @@ def cmd_stop(args: argparse.Namespace) -> int:
         time.sleep(0.1)
 
     if _running() or (pid and _pid_alive(pid)):
-        print("wpe-linux did not stop in time. See the daemon log.")
+        print("wallora did not stop in time. See the daemon log.")
         return 1
 
     killed = _kill_leftover_renderers()
     if killed:
         print(f"Killed {killed} leftover renderer process group(s).")
-    print("wpe-linux stopped.")
+    print("wallora stopped.")
     return 0
 
 
@@ -509,7 +509,7 @@ def cmd_kde_icons(args: argparse.Namespace) -> int:
     request("set-global", values={"kde_icons": enable})
     if enable:
         print("Включено: обои в слое background, собственные обои Plasma сделаны прозрачными.")
-        print("Если значки не появились, выполните `wpe-linux kde-icons off`.")
+        print("Если значки не появились, выполните `wallora kde-icons off`.")
     else:
         print("Выключено: обои Plasma восстановлены, обои Wallpaper Engine снова в слое bottom.")
     return 0
@@ -559,10 +559,10 @@ def cmd_picker(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="wpe-linux",
+        prog="wallora",
         description="Wallpaper Engine for Linux (Steam Edition) controller",
     )
-    parser.add_argument("--version", action="version", version=f"wpe-linux {__version__}")
+    parser.add_argument("--version", action="version", version=f"wallora {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("list", help="list installed and subscribed wallpapers")
@@ -711,7 +711,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
 
-    # `wpe-linux daemon` is handled here as well so both entry points are
+    # `wallora daemon` is handled here as well so both entry points are
     # interchangeable.
     if argv and argv[0] == "daemon":
         return daemon_main(argv[1:])
@@ -732,11 +732,11 @@ def main(argv: list[str] | None = None) -> int:
 def daemon_main(argv: list[str]) -> int:
     import logging
 
-    parser = argparse.ArgumentParser(prog="wpe-linux daemon", description="Wallpaper Engine for Linux daemon")
+    parser = argparse.ArgumentParser(prog="wallora daemon", description="Wallpaper Engine for Linux daemon")
     parser.add_argument("--foreground", "-f", action="store_true", default=True)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--verbose", "-v", action="store_true")
-    parser.add_argument("--version", action="version", version=f"wpe-linux {__version__}")
+    parser.add_argument("--version", action="version", version=f"wallora {__version__}")
     args = parser.parse_args(argv)
 
     paths.ensure_runtime_dirs()
@@ -749,7 +749,7 @@ def daemon_main(argv: list[str]) -> int:
     from .daemon import Daemon
 
     if not instance.acquire():
-        print("wpe-linux is already running.", file=sys.stderr)
+        print("wallora is already running.", file=sys.stderr)
         return 0
     daemon = Daemon(config_path=args.config, foreground=True)
     return daemon.run()

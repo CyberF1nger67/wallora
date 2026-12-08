@@ -1,7 +1,7 @@
 """GTK 4 Workshop store: empty states, cards, equal chips, paging and downloads.
 
-Сеть и Steam подменяются: запросы Steam, список установленного и открытие Workshop.
-Нужны GTK 4 и дисплей (X11 или Wayland); без них тесты пропускаются.
+Network and Steam are replaced: Steam requests, the installed list and opening Workshop.
+GTK 4 and a display are required (X11 or Wayland); without them the tests are skipped.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ import time
 import unittest
 from unittest import mock
 
-from wpe_linux import gtk_common, gtk_store, theme
-from wpe_linux import workshop_store as store
+from wallora import gtk_common, gtk_store, theme
+from wallora import workshop_store as store
 
 HAVE_GTK = gtk_common.available()
 HAVE_DISPLAY = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
@@ -130,7 +130,7 @@ class StoreViewTests(unittest.TestCase):
         first = self._cards()[0]
         mock.patch.object(gtk_store, "INSTALL_CHECK_SECONDS", 1).start()
         self.addCleanup(mock.patch.stopall)
-        with mock.patch("wpe_linux.workshop.open_workshop_item", return_value=(True, "Открываю Steam")):
+        with mock.patch("wallora.workshop.open_workshop_item", return_value=(True, "Открываю Steam")):
             first.button.emit("clicked")
             self.assertTrue(pump_until(lambda: first.pending))
         self.assertIn("Открываю Steam", self.statuses)

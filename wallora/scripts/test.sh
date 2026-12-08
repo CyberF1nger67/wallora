@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Запуск тестов по модулям, каждый в своём процессе с жёстким таймаутом.
+# Runs tests module by module, each in its own process with a hard timeout.
 #
-#   scripts/test.sh          быстрые тесты (без GTK и дисплея)
-#   scripts/test.sh gui      GUI-тесты GTK 4 под xvfb-run (нужны gir1.2-gtk-4.0, python3-gi, xvfb)
-#   scripts/test.sh all      всё вместе
+#   scripts/test.sh          fast tests (no GTK or display)
+#   scripts/test.sh gui      GTK 4 GUI tests under xvfb-run (need gir1.2-gtk-4.0, python3-gi, xvfb)
+#   scripts/test.sh all      everything together
 #
-# Тесты, которые поднимают дочерние процессы, держат stdout открытым, поэтому
-# обычный timeout их не убивает: используем -s KILL.
+# Some tests start child processes that keep stdout open, so
+# a plain timeout does not kill them: we use -s KILL.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -1,6 +1,6 @@
-"""Диалоги GTK 4: ключ Steam, общие настройки, просмотр, ссылка Workshop.
+"""GTK 4 dialogs: Steam key, global settings, preview, Workshop link.
 
-Каждое окно строится из запросов к демону и к workshop_store. Тяжёлые операции идут через run_background_checked.
+Each window is built from requests to the daemon and to workshop_store. Heavy operations go through run_background_checked.
 """
 
 from __future__ import annotations
@@ -23,10 +23,10 @@ from .gtk_common import (
 
 
 class SteamKeyBox(Gtk.Box):
-    """Поле ключа Steam Web API и кнопки: сохранить, проверить, удалить.
+    """Steam Web API key field and buttons: save, check, delete.
 
-    Ключ вводится в поле с маской (PasswordEntry): его нельзя подсмотреть на экране.
-    on_changed вызывается после сохранения или удаления ключа.
+    The key is typed into a masked field (PasswordEntry), so it cannot be read off the screen.
+    on_changed is called after the key is saved or deleted.
     """
 
     def __init__(self, on_changed: Callable[[], None] | None = None) -> None:
@@ -83,7 +83,7 @@ class SteamKeyBox(Gtk.Box):
         self.append(self.note)
         self.refresh_state()
 
-    # ----- состояние ----------------------------------------------------
+    # ----- state -------------------------------------------------------
 
     def refresh_state(self) -> None:
         if store.key_from_environment():
@@ -108,7 +108,7 @@ class SteamKeyBox(Gtk.Box):
     def show_note(self, text: str, bad: bool = False) -> None:
         self._set_note(self.note, text, "danger" if bad else "good")
 
-    # ----- действия -----------------------------------------------------
+    # ----- actions -----------------------------------------------------
 
     def _changed(self, message: str) -> None:
         self.entry.set_text("")
@@ -164,12 +164,12 @@ class SteamKeyBox(Gtk.Box):
 def _open_url(url: str) -> None:
     try:
         Gio.AppInfo.launch_default_for_uri(url, None)
-    except Exception:  # нет обработчика ссылок — пользователь скопирует адрес сам
+    except Exception:  # no link handler: the user will copy the address manually
         pass
 
 
 def _dialog_window(parent_widget, title: str, subtitle: str, width: int, height: int):
-    """Общая рамка окна: заголовок, подзаголовок, разделитель. Возвращает (окно, тело)."""
+    """Common window frame: title, subtitle, separator. Returns (window, body)."""
     window = Gtk.Window(title=title)
     window.add_css_class("dialog")
     window.set_modal(True)
@@ -206,7 +206,7 @@ def _dialog_window(parent_widget, title: str, subtitle: str, width: int, height:
 
 
 def open_key_window(parent_widget, on_changed: Callable[[], None]) -> None:
-    """Окно «Ключ Steam» из магазина: после сохранения закрывается и обновляет каталог."""
+    """Steam key window opened from the store: closes after saving and refreshes the catalog."""
     window, content = _dialog_window(parent_widget, tr("Ключ Steam Web API"), "", 560, 420)
 
     def changed() -> None:
@@ -229,13 +229,13 @@ def hairline_v() -> Gtk.Widget:
     return line
 
 
-# ----- общие настройки ------------------------------------------------------
+# ----- global settings ------------------------------------------------------
 
 class GlobalSettingsWindow:
-    """Общие настройки: разделы слева, поля справа. Сохранение — set-global.
+    """Global settings: sections on the left, fields on the right. Saving uses set-global.
 
-    Режим производительности подставляет
-    значения пресета в поля; ручная правка полей переключает режим на «Свой».
+    The performance mode fills the fields with the preset values; editing a field by hand
+    switches the mode to "Custom".
     """
 
     def __init__(self, parent_widget, request: Callable[..., dict], current: dict,
@@ -289,7 +289,7 @@ class GlobalSettingsWindow:
         body.append(rail)
         body.append(hairline_v())
 
-        # страницы справа
+        # pages on the right
         self._mode_dropdown = dropdown_from_strings([tr(label) for _c, label in MODE_LABELS])
         self._mode_dropdown.set_size_request(260, theme.CONTROL_H)
         self._mode_hint = muted_label("", wrap=True)
@@ -337,7 +337,7 @@ class GlobalSettingsWindow:
 
         self._nav.select_row(self._nav.get_row_at_index(0))
 
-    # ----- страницы -----------------------------------------------------
+    # ----- pages -----------------------------------------------------
 
     def _page_box(self, title: str, note: str) -> Gtk.Box:
         title, note = tr(title), tr(note)
@@ -377,7 +377,7 @@ class GlobalSettingsWindow:
         bar.append(save)
         return bar
 
-    # ----- события ------------------------------------------------------
+    # ----- events ------------------------------------------------------
 
     def _on_key(self, _ctrl, keyval, _code, _state) -> bool:
         if keyval == Gdk.KEY_Escape:
@@ -417,13 +417,13 @@ class GlobalSettingsWindow:
         self._on_saved(result)
 
 
-# ----- скачать по ссылке ----------------------------------------------------
+# ----- download by link ----------------------------------------------------
 
 def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Window:
-    """Окно «Скачать обои»: вставьте ссылку Workshop или id; Enter или «Добавить» — отправить.
+    """Download wallpapers window: paste a Workshop link or id; Enter or "Add" submits.
 
-    on_submit получает непустой текст; сам запрос
-    к Steam выполняет вызывающая сторона в фоне.
+    on_submit receives non-empty text; the request to Steam itself
+    is made by the caller in the background.
     """
     window, content = _dialog_window(parent_widget, tr("Скачать обои"),
                                      tr("Вставьте ссылку на страницу Workshop или её id."), 520, 260)
@@ -473,7 +473,7 @@ def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Win
 
     key.connect("key-pressed", on_key)
     window.add_controller(key)
-    # Доступ для тестов и для вызывающей стороны: текст поля и отправка.
+    # Access for tests and callers: the field text and submit.
     window.entry = entry  # type: ignore[attr-defined]
     window.note = note  # type: ignore[attr-defined]
     window.submit = submit  # type: ignore[attr-defined]

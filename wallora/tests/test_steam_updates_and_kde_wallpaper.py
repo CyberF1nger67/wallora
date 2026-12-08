@@ -11,11 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import catalog as catalog_mod
-from wpe_linux import steam
-from wpe_linux.catalog import Catalog, WallpaperNotFound
-from wpe_linux.daemon import Daemon
-from wpe_linux.engine import EngineError
+from wallora import catalog as catalog_mod
+from wallora import steam
+from wallora.catalog import Catalog, WallpaperNotFound
+from wallora.daemon import Daemon
+from wallora.engine import EngineError
 
 
 def make_project(root: Path, item_id: str, title: str) -> Path:
@@ -110,7 +110,7 @@ class RenderersSurviveUpdatesTests(unittest.TestCase):
                     raise EngineError(f"Wallpaper directory disappeared: {wallpaper.path}")
                 raise AssertionError("not expected in this test")
 
-            with mock.patch("wpe_linux.daemon.engine_mod.build_spec", side_effect=build_spec):
+            with mock.patch("wallora.daemon.engine_mod.build_spec", side_effect=build_spec):
                 daemon.reconcile("test update")
 
             process.stop.assert_not_called()
@@ -134,7 +134,7 @@ class KDEPlasmaWallpaperTests(unittest.TestCase):
 
     def _run(self, daemon, is_kde=True):
         session = SimpleNamespace(is_kde=is_kde)
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=session):
+        with mock.patch("wallora.daemon.engine_mod.detect_session", return_value=session):
             daemon._ensure_kde_icons()
 
     def test_plasma_wallpaper_is_hidden_when_wpe_shows_a_wallpaper(self):
@@ -159,7 +159,7 @@ class KDEPlasmaWallpaperTests(unittest.TestCase):
 
     def test_empty_backup_is_remembered_so_it_is_not_retried(self):
         daemon = self._daemon(kde_icons=False, assigned=True)
-        with mock.patch("wpe_linux.kde_icons.evaluate", return_value="{}"):
+        with mock.patch("wallora.kde_icons.evaluate", return_value="{}"):
             self._run(daemon)
         self.assertIn("kde_backup", daemon.config.data)
         daemon._kde_icons_retry_at = 0.0

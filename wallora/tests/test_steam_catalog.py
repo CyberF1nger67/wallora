@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux import steam
-from wpe_linux.catalog import Catalog, WallpaperNotFound, WallpaperNotInstalled
+from wallora import steam
+from wallora.catalog import Catalog, WallpaperNotFound, WallpaperNotInstalled
 
 
 LIBRARY_FOLDERS = """

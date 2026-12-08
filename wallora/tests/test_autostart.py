@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from wpe_linux import cli, cli_client
+from wallora import cli, cli_client
 
 
 class RequestAutoStartTests(unittest.TestCase):

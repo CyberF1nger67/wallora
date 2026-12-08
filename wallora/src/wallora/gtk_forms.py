@@ -1,9 +1,9 @@
-"""Поля формы для GTK 4: свойства обоев и общие настройки.
+"""Form fields for GTK 4: wallpaper properties and global settings.
 
-Логика значений лежит в pickerlogic (field_text / parse_field), поэтому
-число, bool, выбор и текст читаются и записываются одинаково во всех окнах.
-Два режима раскладки: stacked — подпись над контролом (панель свойств),
-inline — подпись слева, контрол справа, под строкой разделитель (настройки).
+Value logic lives in pickerlogic (field_text / parse_field), so
+numbers, bools, choices and text are read and written the same way in all windows.
+Two layouts: stacked (label above the control, properties panel) and
+inline (label on the left, control on the right, separator below the row, settings).
 """
 
 from __future__ import annotations
@@ -20,16 +20,16 @@ INLINE_CONTROL_W = {"int": 110, "float": 110, "choice": 220, "text": 220}
 
 
 class GtkFieldForm:
-    """Набор полей; умеет собрать значения обратно в словарь."""
+    """A set of fields; can collect the values back into a dict."""
 
     def __init__(self, stacked: bool) -> None:
         self.stacked = stacked
         self._fields: list[tuple[str, str, Any, Any, Any]] = []  # key, kind, widget, extra, getter
 
     def add(self, box: Gtk.Box, key: str, label: str, kind: str, extra: Any, value: Any) -> None:
-        """Добавляет поле в box. Для kind == info вызывайте add_info."""
-        # Подписи приходят из options.py на русском: переводим один раз, здесь,
-        # чтобы выбор, чтение и разбор значения видели одни и те же строки.
+        """Adds a field to box. For kind == info call add_info."""
+        # Labels come from options.py in Russian: they are translated once, here,
+        # so that selection, reading and parsing of the value all see the same strings.
         label = tr(label)
         if kind == "choice":
             extra = [(code, tr(text)) for code, text in extra]
@@ -66,8 +66,8 @@ class GtkFieldForm:
     def add_info(self, box: Gtk.Box, text: str) -> None:
         label = Gtk.Label(label=text, xalign=0)
         label.set_wrap(True)
-        # Перенос по символам: строка без пробелов (ссылка, код) тоже переносится
-        # и не раздвигает панель.
+        # Wrap by characters: a line without spaces (a link, code) also wraps
+        # and does not push the panel apart.
         label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         label.set_max_width_chars(34)
         label.add_css_class("muted")
@@ -76,7 +76,7 @@ class GtkFieldForm:
         box.append(label)
 
     def set_value(self, key: str, value: Any) -> None:
-        """Программно меняет значение поля (например, при выборе режима)."""
+        """Changes a field's value programmatically (e.g. when a mode is selected)."""
         for field_key, kind, widget, extra, _getter_fn in self._fields:
             if field_key != key:
                 continue
@@ -92,7 +92,7 @@ class GtkFieldForm:
             return
 
     def values(self) -> dict[str, Any]:
-        """Значения всех полей; ValueError, если число введено неверно."""
+        """Values of all fields; ValueError if a number was entered incorrectly."""
         result: dict[str, Any] = {}
         for key, kind, _widget, extra, getter in self._fields:
             result[key] = parse_field(kind, extra, getter())
@@ -103,13 +103,13 @@ def _control(kind: str, extra: Any, value: Any, stacked: bool):
     if kind == "bool":
         switch = Gtk.Switch()
         switch.set_active(bool(value))
-        switch.set_valign(Gtk.Align.CENTER)  # иначе растягивается на всю строку
+        switch.set_valign(Gtk.Align.CENTER)  # otherwise it stretches across the whole row
         return switch
     if kind == "choice":
         pairs = list(extra)
         labels = [label for _code, label in pairs]
-        # Кнопка показывает подпись с многоточием (иначе минимальная ширина равна
-        # самой длинной подписи и панель вылезает за край); список полный.
+        # The button shows the label with an ellipsis (otherwise its minimum width equals
+        # the longest label and the panel overflows the edge); the list itself is complete.
         dropdown = dropdown_from_strings(labels)
         dropdown.set_size_request(CONTROL_W["choice"] if stacked else INLINE_CONTROL_W["choice"],
                                   theme.CONTROL_H)

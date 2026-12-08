@@ -10,7 +10,7 @@ This module therefore runs a tiny D-Bus service in the daemon and loads a
 small persistent KWin script.  The script reports the active window (and
 whether any normal window is open) whenever the window state changes.  The
 daemon writes the report to the same ``foreground.json`` snapshot that the
-GNOME extension uses, so :mod:`wpe_linux.foreground` does not need a special
+GNOME extension uses, so :mod:`wallora.foreground` does not need a special
 code path.
 
 Everything is optional: if PyGObject/dbus-python is missing, KWin scripting
@@ -30,12 +30,12 @@ from pathlib import Path
 
 from . import foreground, paths
 
-LOG = logging.getLogger("wpe-linux.kwin")
+LOG = logging.getLogger("wallora.kwin")
 
-SERVICE_NAME = "org.wpe.Linux"
+SERVICE_NAME = "org.wallora.Linux"
 OBJECT_PATH = "/Foreground"
-INTERFACE = "org.wpe.Linux.Foreground"
-SCRIPT_NAME = "wpe-linux-foreground"
+INTERFACE = "org.wallora.Linux.Foreground"
+SCRIPT_NAME = "wallora-foreground"
 
 _SCRIPT = r"""
 // Per-monitor state for the daemon: the most visible window on each output.
@@ -45,7 +45,7 @@ var WPE_RANK = { none: 0, normal: 1, maximized: 2, fullscreen: 3 };
 
 function wpeIsOurs(w) {
     var klass = String(w.resourceClass || "").toLowerCase();
-    return klass.indexOf("wallpaperengine") >= 0 || klass.indexOf("wpe-linux") >= 0;
+    return klass.indexOf("wallpaperengine") >= 0 || klass.indexOf("wallora") >= 0;
 }
 
 function wpeOnThisDesktop(w) {
@@ -110,7 +110,7 @@ function wpeSnapshot() {
         source: "kwin"
     };
     try {
-        callDBus("org.wpe.Linux", "/Foreground", "org.wpe.Linux.Foreground",
+        callDBus("org.wallora.Linux", "/Foreground", "org.wallora.Linux.Foreground",
                  "Report", JSON.stringify(payload));
     } catch (e) {}
 }

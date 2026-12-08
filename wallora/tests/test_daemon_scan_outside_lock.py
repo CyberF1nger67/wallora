@@ -21,8 +21,8 @@ def _probe_lock(lock, results):
 
 class ScanOutsideLockTests(unittest.TestCase):
     def _daemon(self):
-        from wpe_linux.daemon import Daemon
-        from wpe_linux.steam import SteamState
+        from wallora.daemon import Daemon
+        from wallora.steam import SteamState
 
         daemon = Daemon.__new__(Daemon)
         daemon.lock = threading.RLock()
@@ -46,7 +46,7 @@ class ScanOutsideLockTests(unittest.TestCase):
         daemon.power.refresh.return_value = False
         daemon.windows = mock.Mock(levels={})
         daemon.windows.refresh.return_value = False
-        from wpe_linux.catalog import Catalog
+        from wallora.catalog import Catalog
         daemon.catalog = Catalog(daemon.steam)
         daemon.reconcile = mock.Mock()
         daemon._ensure_kde_icons = mock.Mock()
@@ -61,8 +61,8 @@ class ScanOutsideLockTests(unittest.TestCase):
             _probe_lock(daemon.lock, results)
             return []
 
-        with mock.patch("wpe_linux.daemon.displays_mod.detect", side_effect=fake_detect), \
-             mock.patch("wpe_linux.daemon.steam_mod.discover", return_value=daemon.steam):
+        with mock.patch("wallora.daemon.displays_mod.detect", side_effect=fake_detect), \
+             mock.patch("wallora.daemon.steam_mod.discover", return_value=daemon.steam):
             daemon.tick()
         self.assertEqual(results, [True])
 
@@ -74,16 +74,16 @@ class ScanOutsideLockTests(unittest.TestCase):
             _probe_lock(daemon.lock, results)
             return daemon.steam
 
-        with mock.patch("wpe_linux.daemon.displays_mod.detect", return_value=[]), \
-             mock.patch("wpe_linux.daemon.steam_mod.discover", side_effect=fake_discover):
+        with mock.patch("wallora.daemon.displays_mod.detect", return_value=[]), \
+             mock.patch("wallora.daemon.steam_mod.discover", side_effect=fake_discover):
             daemon.tick()
         self.assertEqual(results, [True])
 
     def test_prefetched_scan_is_applied_without_rescanning(self):
         daemon = self._daemon()
         fresh = [SimpleNamespace(name="DP-1", x=0, y=0, width=1920, height=1080, scale=1.0, primary=True)]
-        with mock.patch("wpe_linux.daemon.displays_mod.detect", return_value=fresh) as detect, \
-             mock.patch("wpe_linux.daemon.steam_mod.discover", return_value=daemon.steam):
+        with mock.patch("wallora.daemon.displays_mod.detect", return_value=fresh) as detect, \
+             mock.patch("wallora.daemon.steam_mod.discover", return_value=daemon.steam):
             daemon.tick()
         self.assertEqual(detect.call_count, 1)
         self.assertIs(daemon.displays, fresh)
@@ -91,7 +91,7 @@ class ScanOutsideLockTests(unittest.TestCase):
 
 class RetireInBackgroundTests(unittest.TestCase):
     def test_slow_stop_does_not_block_reconcile(self):
-        from wpe_linux.daemon import Daemon
+        from wallora.daemon import Daemon
         daemon = ScanOutsideLockTests()._daemon()
         stopped = threading.Event()
 
@@ -114,8 +114,8 @@ class RetireInBackgroundTests(unittest.TestCase):
         self.assertIsInstance(daemon, Daemon)
 
     def test_catalog_swap_leaves_previous_catalog_untouched(self):
-        from wpe_linux.catalog import Catalog
-        from wpe_linux.steam import SteamState
+        from wallora.catalog import Catalog
+        from wallora.steam import SteamState
         daemon = ScanOutsideLockTests()._daemon()
         old = daemon.catalog
         old_known = old._known

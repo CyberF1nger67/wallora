@@ -7,11 +7,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import engine
-from wpe_linux.catalog import Wallpaper
-from wpe_linux.config import Config
-from wpe_linux.displays import Display
-from wpe_linux.steam import SteamState
+from wallora import engine
+from wallora.catalog import Wallpaper
+from wallora.config import Config
+from wallora.displays import Display
+from wallora.steam import SteamState
 
 
 def session(wayland=True, x11=True, desktop="KDE") -> engine.Session:
@@ -63,7 +63,7 @@ class EngineSpecTests(unittest.TestCase):
         # so the protocol list has to be patched there as well as on the engine facade.
         with mock.patch.object(engine, "detect_session", return_value=session_value), mock.patch.object(
             engine, "wayland_protocols", return_value=set(protocols)
-        ), mock.patch("wpe_linux.session.wayland_protocols", return_value=set(protocols)), mock.patch.object(
+        ), mock.patch("wallora.session.wayland_protocols", return_value=set(protocols)), mock.patch.object(
             engine.paths, "find_x11_helper", return_value=self.helper
         ):
             return engine.build_spec(

@@ -1,7 +1,7 @@
-"""Логика пикера, не зависящая от набора виджетов.
+"""Picker logic that does not depend on the widget set.
 
-Фильтрация списка, подписи мониторов, сокращение текста и ключи для сравнения
-карточек. Здесь нет GUI-импортов.
+Filtering the list, monitor labels, text shortening and keys for comparing
+cards. No GUI imports here.
 """
 
 from __future__ import annotations
@@ -10,11 +10,11 @@ from .i18n import tr
 from typing import Any
 
 def cover_geometry(src_w: int, src_h: int, target_w: int, target_h: int) -> tuple[int, int, int, int]:
-    """Размер масштабированного изображения и смещение обрезки, чтобы заполнить область.
+    """Size of the scaled image and the crop offset to fill the area.
 
-    Работает как CSS cover: сохраняет пропорции и обрезает лишнее по центру.
-    Возвращает (scaled_w, scaled_h, left, top). Чистая арифметика, без GUI, поэтому
-    её использует окно GTK.
+    Works like CSS cover: keeps proportions and crops the excess at the center.
+    Returns (scaled_w, scaled_h, left, top). Pure arithmetic, no GUI, which is
+    why the GTK window uses it.
     """
     scale = max(target_w / src_w, target_h / src_h)
     scaled_w = max(target_w, round(src_w * scale))
@@ -25,7 +25,7 @@ def cover_geometry(src_w: int, src_h: int, target_w: int, target_h: int) -> tupl
 TYPE_NAMES = {"scene": "сцена", "video": "видео", "web": "веб", "application": "приложение"}
 
 def filter_entries(entries: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
-    """Фильтрует обои по подстроке в названии, id, ref или тегах."""
+    """Filters wallpapers by substring in the name, id, ref or tags."""
     needle = query.strip().lower()
     if not needle:
         return list(entries)
@@ -49,7 +49,7 @@ def display_choices(displays: list[dict[str, Any]]) -> list[str]:
 
 
 def display_label(code: str) -> str:
-    """Человеческое название монитора для выпадающего списка."""
+    """Human-readable monitor name for a dropdown list."""
     if code == "all":
         return tr("Все мониторы")
     if code == "primary":
@@ -61,13 +61,13 @@ def short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-# ----- значения полей формы ------------------------------------------------
+# ----- form field values ------------------------------------------------
 #
-# Логика для GTK (gtk_forms.py): как показать
-# значение в поле и как превратить текст поля обратно в значение.
+# Logic for GTK (gtk_forms.py): how to show
+# a value in a field and how to turn the field text back into a value.
 
 def field_text(kind: str, extra, value) -> str:
-    """Текст для текстового поля или подпись выбранного пункта для choice."""
+    """Text for a text field, or the label of the selected item for a choice."""
     if kind == "choice":
         pairs = list(extra)
         labels = dict(pairs)
@@ -80,9 +80,9 @@ def field_text(kind: str, extra, value) -> str:
 
 
 def parse_field(kind: str, extra, raw):
-    """Значение поля из сырого ввода: bool для bool, подпись (choice) или текст.
+    """Field value from raw input: bool for bool, label (choice) or text.
 
-    Для int и float бросает ValueError, если введено не число.
+    For int and float raises ValueError if the input is not a number.
     """
     if kind == "bool":
         return bool(raw)
@@ -96,10 +96,10 @@ def parse_field(kind: str, extra, raw):
     return raw
 
 
-# ----- свойства обоев из project.json ------------------------------------
+# ----- wallpaper properties from project.json ----------------------------
 
-# Длинные ASCII-блоки без пробелов (ссылки, куски base64 из описания автора)
-# не читаются и только раздувают подпись. Китайский текст сюда не попадает.
+# Long ASCII blocks without spaces (links, base64 chunks from the author's description)
+# are unreadable and only bloat the label. Chinese text is not caught by this filter.
 _OPAQUE_BLOB = None
 
 
@@ -120,7 +120,7 @@ def plain_text(text: str) -> str:
 
 
 def property_field(item: dict[str, Any]) -> tuple[str, Any]:
-    """Вид и параметры поля для свойства обоев из project.json."""
+    """Kind and parameters of the field for a wallpaper property from project.json."""
     kind = str(item.get("type") or "")
     if kind == "bool":
         return "bool", None

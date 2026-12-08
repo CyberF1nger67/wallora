@@ -1,8 +1,8 @@
-"""Общее для окон GTK 4: импорт GTK, тема (CSS), размеры и фоновые задачи.
+"""Shared code for GTK 4 windows: GTK import, theme (CSS), sizes and background tasks.
 
-GTK обязателен для окна выбора: если нет PyGObject или GTK 4, `available()` вернёт False
-и `wpe-linux picker` сообщит об этом. Все окна GTK импортируют отсюда одни и те же константы,
-чтобы карточки, превью и диалоги совпадали по размерам.
+GTK is required for the picker: if PyGObject or GTK 4 is missing, `available()` returns False
+and `wallora picker` reports it. All GTK windows import the same constants from here,
+so cards, previews and dialogs match in size.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any, Callable
 from . import theme
 from .pickerlogic import cover_geometry
 
-try:  # GTK нужен для окна выбора; без него picker сообщит об ошибке.
+try:  # GTK is required for the picker; without it the picker reports an error.
     import gi
 
     gi.require_version("Gtk", "4.0")
@@ -25,20 +25,20 @@ try:  # GTK нужен для окна выбора; без него picker со
     from gi.repository import Gdk, Gio, GdkPixbuf, GLib, Gtk, Pango
 
     GTK_ERROR: str | None = None
-except (ImportError, ValueError) as exc:  # нет PyGObject или GTK 4
+except (ImportError, ValueError) as exc:  # no PyGObject or GTK 4
     Gdk = Gio = GdkPixbuf = GLib = Gtk = Pango = None  # type: ignore[assignment]
     GTK_ERROR = str(exc)
 
-# Размеры карточек и превью.
+# Card and preview sizes.
 CARD_W = 238
 THUMB_H = 134
 PREVIEW_W = 286
 PREVIEW_H = 161
 SIDEBAR_W = 332
-FILTER_W = 248  # колонка фильтров магазина
-GAP = 18  # зазор между карточками магазина
+FILTER_W = 248  # store filter column
+GAP = 18  # gap between store cards
 
-# Миниатюры декодируем по несколько штук: много сразу — лаги прокрутки.
+# Thumbnails are decoded a few at a time: too many at once causes scrolling lag.
 THUMB_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="gtk-thumb")
 
 
@@ -47,19 +47,19 @@ def available() -> bool:
 
 
 def display_problem() -> str | None:
-    """Проверяет, что есть дисплей, в котором GTK может открыть окно."""
+    """Checks that there is a display on which GTK can open a window."""
     if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
         return None
-    return tr("Не найден графический дисплей. Запустите `wpe-linux picker` в графической сессии.")
+    return tr("Не найден графический дисплей. Запустите `wallora picker` в графической сессии.")
 
 
 def css_text() -> str:
-    """Тема: цвета и размеры из theme.py."""
+    """Theme: colors and sizes from theme.py."""
     t = theme
     h = t.CONTROL_H
-    # В GTK min-height задаёт только внутреннюю область: рамка (по 1px сверху и
-    # снизу) и вертикальный padding добавляются поверх. Поэтому для полной
-    # высоты CONTROL_H вычитаем рамку, а вертикальный padding обнуляем.
+    # In GTK, min-height only sets the inner area: the border (1px top and
+    # bottom) and the vertical padding are added on top. So for the full
+    # CONTROL_H height we subtract the border and set the vertical padding to zero.
     inner = h - 2
     return f"""
 window.picker, window.dialog {{ background: {t.BG}; color: {t.TEXT}; }}
@@ -160,11 +160,11 @@ list.nav > row:selected label {{ color: {t.TEXT}; font-weight: 700; }}
 
 
 def cover_pixbuf(path: str, size: tuple[int, int]):
-    """Картинка ровно size, заполнившая область (обрезка по центру, как CSS cover).
+    """Picture exactly size, filling the area (cropped at the center, like CSS cover).
 
-    Текстура точного размера нужна: Gtk.Picture берёт естественный размер у
-    текстуры, и крупная картинка заставляет FlowBox ставить карточки по одной
-    в ряд. Декодирование сразу уменьшенное, поэтому дёшево для больших файлов.
+    An exact-size texture is needed: Gtk.Picture takes its natural size from the
+    texture, and a large picture makes FlowBox place the cards one per
+    row. Decoding is already scaled down, so it is cheap for large files.
     """
     target_w, target_h = size
     source = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, target_w * 2, target_h * 2, True)
@@ -176,10 +176,10 @@ def cover_pixbuf(path: str, size: tuple[int, int]):
 
 def run_background(work: Callable[[], Any], done: Callable[[Any, str | None], None],
                    executor: Executor | None = None) -> None:
-    """Выполняет work() в фоне, затем done(result, error) в главном цикле GTK.
+    """Runs work() in the background, then done(result, error) in the GTK main loop.
 
-    Исключения не теряются: в error попадает текст причины. Если передан executor,
-    задача ставится в его очередь (например, для миниатюр), иначе — отдельный поток.
+    Exceptions are not lost: the error text goes into error. If an executor is passed,
+    the task is queued on it (e.g. for thumbnails); otherwise a separate thread is used.
     """
 
     def run() -> None:
@@ -188,7 +188,7 @@ def run_background(work: Callable[[], Any], done: Callable[[Any, str | None], No
             result = work()
         except SystemExit as exc:
             error = str(exc) or tr("Не удалось выполнить команду")
-        except Exception as exc:  # показываем причину пользователю
+        except Exception as exc:  # show the reason to the user
             error = f"{tr('Ошибка: ')}{exc}"
         GLib.idle_add(_call_once, done, result, error)
 
@@ -200,9 +200,9 @@ def run_background(work: Callable[[], Any], done: Callable[[Any, str | None], No
 
 def run_background_checked(work: Callable[[], Any], on_result: Callable[[Any], None],
                            on_error: Callable[[str], None], executor: Executor | None = None) -> None:
-    """run_background с общей обработкой ошибки: on_error(текст) или on_result(результат).
+    """run_background with shared error handling: on_error(text) or on_result(result).
 
-    Заменяет повторяющееся «if error is not None: показать ошибку и выйти».
+    Replaces the repeated "if error is not None: show the error and return".
     """
 
     def done(result: Any, error: str | None) -> None:
@@ -216,15 +216,15 @@ def run_background_checked(work: Callable[[], Any], on_result: Callable[[Any], N
 
 def _call_once(done: Callable[..., None], result: Any, error: str | None) -> bool:
     done(result, error)
-    return False  # одноразовый вызов в idle
+    return False  # one-shot call in idle
 
 
 def clipped(child, width: int, height: int):
-    """Ограничивает виджет фиксированным прямоугольником.
+    """Constrains a widget to a fixed rectangle.
 
-    Натуральный размер картинки или подписи (большая текстура, длинная строка)
-    не попадает в раскладку соседей: панель и кнопки под ним не съезжают и
-    не выходят за край окна.
+    The natural size of a picture or label (a large texture, a long string)
+    does not leak into the layout of its neighbors: the panel and buttons below don't shift and
+    don't overflow the window edge.
     """
     frame = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
                                vscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -239,15 +239,15 @@ def clipped(child, width: int, height: int):
 
 
 def measure_natural(widget) -> int:
-    """Естественная ширина виджета с учётом CSS (нужно, пока он уже в окне)."""
+    """Natural width of a widget taking CSS into account (needed while it is already in the window)."""
     return widget.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
 
 
 def equal_controls(widgets: list, limit: int | None = None) -> int:
-    """Одинаковая ширина и высота CONTROL_H для группы контролов (чипы, кнопки).
+    """Same width and CONTROL_H height for a group of controls (chips, buttons).
 
-    Ширина — по самому широкому из них (как chip_width), но не больше limit.
-    Возвращает итоговую ширину.
+    The width is that of the widest one (like chip_width), but not more than limit.
+    Returns the resulting width.
     """
     if not widgets:
         return 0
@@ -260,11 +260,11 @@ def equal_controls(widgets: list, limit: int | None = None) -> int:
 
 
 def label_factory(clip: bool = False, width_chars: int = 26):
-    """Фабрика подписей для GtkDropDown: подпись не выделяется мышью и не получает фокус.
+    """Label factory for GtkDropDown: the label is not selected by the mouse and does not get focus.
 
-    Так кнопка закрытого списка не подсвечивается синим выделением текста. clip=True
-    обрезает длинную подпись многоточием (для кнопки); список во всплывающем окне
-    полный.
+    So the button of a closed list is not highlighted by blue text selection. clip=True
+    clips a long label with an ellipsis (for the button); the list in the popup
+    stays complete.
     """
     factory = Gtk.SignalListItemFactory()
 
@@ -286,7 +286,7 @@ def label_factory(clip: bool = False, width_chars: int = 26):
 
 
 def dropdown_from_strings(labels: list[str]):
-    """Выпадающий список: кнопка без выделения текста, обрезка длинных подписей."""
+    """Dropdown: a button without text selection, long labels are clipped."""
     dropdown = Gtk.DropDown.new_from_strings(labels)
     dropdown.set_factory(label_factory(clip=True))
     dropdown.set_list_factory(label_factory(clip=False))
@@ -294,7 +294,7 @@ def dropdown_from_strings(labels: list[str]):
 
 
 def make_button(label: str, variant: str = "control", icon: str | None = None):
-    """Кнопка темы: высота CONTROL_H, стиль из css_text (control + вариант)."""
+    """Theme button: CONTROL_H height, style from css_text (control + variant)."""
     button = Gtk.Button()
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     box.set_halign(Gtk.Align.CENTER)
@@ -304,7 +304,7 @@ def make_button(label: str, variant: str = "control", icon: str | None = None):
         image.set_valign(Gtk.Align.CENTER)
         box.append(image)
     if label or not icon:
-        # Пустая подпись у кнопки только с иконкой сдвигала значок влево на отступ.
+        # An empty label on an icon-only button shifted the icon left by the padding.
         text = Gtk.Label(label=label)
         text.set_valign(Gtk.Align.CENTER)
         box.append(text)
@@ -313,7 +313,7 @@ def make_button(label: str, variant: str = "control", icon: str | None = None):
     if variant != "control":
         button.add_css_class(variant)
     if icon and not label:
-        # Квадратная кнопка только с иконкой: значок ровно по центру.
+        # Square icon-only button: the icon is exactly centered.
         button.set_size_request(theme.CONTROL_H, theme.CONTROL_H)
         button.add_css_class("icon-only")
     else:

@@ -82,7 +82,7 @@ def _discover_niri_socket() -> str | None:
 def _socket_session_info() -> tuple[str | None, str | None]:
     """Recover WAYLAND_DISPLAY/DISPLAY and logind's desktop name.
 
-    systemd user services and `wpe-linux daemon` started from a TTY do not
+    systemd user services and `wallora daemon` started from a TTY do not
     inherit the graphical session variables.  The sockets are a reliable
     fallback, and logind knows which desktop owns the session.
     """
@@ -213,7 +213,7 @@ def choose_backend(session: Session | None = None, requested: str = "auto") -> s
         # EVERY supported non-GNOME Wayland compositor (KWin, Niri, sway,
         # Hyprland, ...) implements wlr-layer-shell; the X11 desktop-window
         # fallback is known not to be visible on KWin.  Try layer-shell and
-        # let `wpe-linux doctor` explain how to install wayland-utils.
+        # let `wallora doctor` explain how to install wayland-utils.
         return BACKEND_LAYER
     if session.x11:
         return BACKEND_X11_DESKTOP

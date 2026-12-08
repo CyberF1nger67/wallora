@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from wpe_linux.niri_stream import NiriWatcher
+from wallora.niri_stream import NiriWatcher
 
 
 class MissingOutputSizeTests(unittest.TestCase):

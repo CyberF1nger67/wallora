@@ -1,8 +1,8 @@
-"""Корневой install.sh: выбор компонентов и набор пакетов (проверка --dry-run).
+"""Root install.sh: component selection and package sets (checked with --dry-run).
 
-Установщик лежит в родительском каталоге (wpe-render-scale/install.sh). Тесты
-запускают его в --dry-run, поэтому ничего не ставится и не собирается.
-Пропускаются, если install.sh не найден рядом.
+The installer lives in the parent directory (wpe-render-scale/install.sh). The tests
+run it with --dry-run, so nothing is installed or built.
+Skipped if install.sh is not found next to it.
 """
 
 from __future__ import annotations
@@ -23,18 +23,18 @@ def run_installer(*args: str, family: str = "dnf", stdin: str = "") -> str:
         input=stdin, capture_output=True, text=True, timeout=120, env=env,
     )
     if result.returncode != 0:
-        raise AssertionError(f"install.sh завершился с кодом {result.returncode}:\n{result.stdout}\n{result.stderr}")
+        raise AssertionError(f"install.sh exited with code {result.returncode}:\n{result.stdout}\n{result.stderr}")
     return result.stdout + result.stderr
 
 
-@unittest.skipUnless(INSTALLER.is_file() and shutil.which("bash"), "install.sh не найден рядом с проектом")
+@unittest.skipUnless(INSTALLER.is_file() and shutil.which("bash"), "install.sh not found next to the project")
 class ComponentSelectionTests(unittest.TestCase):
     def test_gtk_only_installs_gtk_and_no_engine_or_tk(self) -> None:
         out = run_installer("--components", "gtk")
         self.assertIn("gtk4 python3-gobject", out)
         self.assertNotIn("python3-tkinter", out)
-        self.assertNotIn("cmake -S", out)  # движок не собирается
-        self.assertIn("--no-picker-deps", out)  # пакеты окон не дублируются в обёртке
+        self.assertNotIn("cmake -S", out)  # the engine is not built
+        self.assertIn("--no-picker-deps", out)  # picker packages are not duplicated in the wrapper
 
     def test_all_installs_everything(self) -> None:
         out = run_installer("--components", "all")
@@ -48,12 +48,12 @@ class ComponentSelectionTests(unittest.TestCase):
         self.assertNotIn("gtk4", out)
         self.assertNotIn("python3-tkinter", out)
         self.assertNotIn("cmake -S", out)
-        self.assertIn("Устанавливаю wpe-linux", out)
-        self.assertIn("Ни одно окно выбора не выбрано", out)
+        self.assertIn("Installing wallora", out)
+        self.assertIn("No picker window is selected", out)
 
     def test_no_deps_skips_packages_but_keeps_plan(self) -> None:
         out = run_installer("--components", "gtk", "--no-deps")
-        self.assertIn("Пакеты пропущены (--no-deps)", out)
+        self.assertIn("Packages skipped (--no-deps)", out)
         self.assertNotIn("dnf -y install", out)
 
     def test_apt_family_uses_debian_package_names(self) -> None:
@@ -67,17 +67,17 @@ class ComponentSelectionTests(unittest.TestCase):
         result = subprocess.run(["bash", str(INSTALLER), "--dry-run", "--components", "foo"],
                                 capture_output=True, text=True, timeout=60, env=env)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Неизвестный компонент: foo", result.stderr)
+        self.assertIn("Unknown component: foo", result.stderr)
 
     def test_interactive_menu_toggles_items(self) -> None:
         if shutil.which("script") is None:
-            self.skipTest("нужна утилита script для псевдотерминала")
+            self.skipTest("requires the script utility for a pseudo-terminal")
         cmd = f"WPE_PKG_FAMILY=dnf bash {INSTALLER} --dry-run"
         result = subprocess.run(["script", "-qfc", cmd, "/dev/null"], input="2\n\ny\n",
                                 capture_output=True, text=True, timeout=120)
         text = result.stdout.replace("\r", "")
-        self.assertIn("[ ] Окно выбора на GTK 4", text)  # пункт 2 выключен
-        self.assertNotIn("Ставлю пакеты (dnf): gtk4", text)
+        self.assertIn("[ ] GTK 4 picker", text)  # item 2 is off
+        self.assertNotIn("Installing packages (dnf): gtk4", text)
 
     def test_tk_option_is_gone(self) -> None:
         env = dict(os.environ, WPE_PKG_FAMILY="dnf")

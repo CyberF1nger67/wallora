@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux import workshop_store as store
+from wallora import workshop_store as store
 
 
 SAMPLE = {

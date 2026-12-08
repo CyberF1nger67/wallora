@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux.config import Config
+from wallora.config import Config
 
 
 class FullscreenMigrationTests(unittest.TestCase):

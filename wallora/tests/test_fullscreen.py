@@ -4,10 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux.cli import parse_setting_value
-from wpe_linux.config import Config, coerce_wallpaper_value
-from wpe_linux.daemon import Daemon
-from wpe_linux.fullscreen import WindowWatcher
+from wallora.cli import parse_setting_value
+from wallora.config import Config, coerce_wallpaper_value
+from wallora.daemon import Daemon
+from wallora.fullscreen import WindowWatcher
 
 
 class FullscreenActionTests(unittest.TestCase):
@@ -45,7 +45,7 @@ class QueryTests(unittest.TestCase):
         self.assertFalse(WindowWatcher.query_fullscreen("/bin/false", "DP-1"))
 
     def test_display_name_is_passed_in_environment(self):
-        with mock.patch("wpe_linux.fullscreen.subprocess.run") as run:
+        with mock.patch("wallora.fullscreen.subprocess.run") as run:
             run.return_value = SimpleNamespace(returncode=1)
             WindowWatcher.query_fullscreen("detect --flag", "HDMI-1")
             env = run.call_args.kwargs["env"]

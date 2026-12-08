@@ -16,14 +16,14 @@ import subprocess
 # Substrings of known extension UUIDs, e.g. ding@rastersoft.com,
 # gtk4-ding@smedius.gitlab.com, desktop-icons@csoriano.
 PROVIDER_HINTS = ("ding@", "desktop-icons", "desktopicons")
-OWN_UUID = "wpe-linux@local"
+OWN_UUID = "wallora@local"
 
 INSTALL_HINT = (
     "Не найдено расширение значков рабочего стола. GNOME сам их не рисует.\n"
     "Установите «Desktop Icons NG (DING)» или «Gtk4 Desktop Icons NG» через приложение\n"
     "«Extension Manager» (flatpak install flathub com.mattjakeman.ExtensionManager)\n"
     "или с https://extensions.gnome.org, затем выйдите из сессии и войдите снова\n"
-    "и выполните: wpe-linux icons"
+    "и выполните: wallora icons"
 )
 
 

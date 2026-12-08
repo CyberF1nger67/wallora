@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from wpe_linux import vdf
+from wallora import vdf
 
 
 class VdfTests(unittest.TestCase):

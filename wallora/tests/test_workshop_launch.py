@@ -1,11 +1,11 @@
-"""Кнопка «Скачать»: ссылка уходит в Steam любым доступным способом."""
+"""Download button: the link goes to Steam by any available method."""
 
 from __future__ import annotations
 
 import unittest
 from unittest import mock
 
-from wpe_linux import workshop
+from wallora import workshop
 
 
 class FakeSteam:

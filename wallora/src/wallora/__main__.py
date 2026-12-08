@@ -1,4 +1,4 @@
-"""Allow ``python -m wpe_linux`` to behave like the ``wpe-linux`` command."""
+"""Allow ``python -m wallora`` to behave like the ``wallora`` command."""
 
 from .cli import main
 

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import paths
 
-LOG = logging.getLogger("wpe-linux.transcode")
+LOG = logging.getLogger("wallora.transcode")
 
 # Re-encode only when the source is taller than the monitor.
 # Bump the version to invalidate every cached copy after changing the encoder settings.

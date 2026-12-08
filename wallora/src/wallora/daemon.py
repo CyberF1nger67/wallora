@@ -1,4 +1,4 @@
-"""The wpe-linux background daemon.
+"""The wallora background daemon.
 
 It keeps one renderer process per monitor, restarts it after crashes, follows
 hotplug events, and exposes a small JSON control socket to the CLI.
@@ -29,7 +29,7 @@ from .fullscreen import WindowWatcher
 from .power import PowerState
 
 
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 # Seconds a newly started renderer runs before it is frozen by a pause.
 RESUME_WARMUP = 2.0
 
@@ -81,7 +81,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
 
         self._server = ControlServer(self, socket_path)
         self._server.start()
-        LOG.info("wpe-linux %s started (socket=%s)", __version__, socket_path)
+        LOG.info("wallora %s started (socket=%s)", __version__, socket_path)
         if engine_mod.detect_session().is_kde:
             self.windows.start_kwin()
         try:
@@ -128,7 +128,7 @@ class Daemon(CommandsMixin, StatusMixin, ScanMixin, RetirementMixin):
             paths.socket_file().unlink()
         except OSError:
             pass
-        LOG.info("wpe-linux stopped")
+        LOG.info("wallora stopped")
 
     def _renderers_alive(self) -> bool:
         """True while any renderer or X11 helper process of ours still exists."""

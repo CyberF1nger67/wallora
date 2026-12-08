@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from wpe_linux.config import Config
-from wpe_linux.daemon import Daemon
-from wpe_linux.engine import EngineError
+from wallora.config import Config
+from wallora.daemon import Daemon
+from wallora.engine import EngineError
 
 
 class DeleteWallpaperTests(unittest.TestCase):

@@ -6,11 +6,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import ipc
-from wpe_linux.daemon import Daemon
-from wpe_linux.protocol import COMMANDS, PROTOCOL_VERSION, ControlError, command_for, parse_fields
+from wallora import ipc
+from wallora.daemon import Daemon
+from wallora.protocol import COMMANDS, PROTOCOL_VERSION, ControlError, command_for, parse_fields
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "wpe_linux"
+SRC = Path(__file__).resolve().parents[1] / "src" / "wallora"
 
 
 class ContractTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class ServerTests(unittest.TestCase):
         self.server = ipc.ControlServer(SimpleNamespace(), Path("/nonexistent/socket"))
 
     def test_ping_reports_protocol_version(self):
-        with mock.patch("wpe_linux.ipc.os.getpid", return_value=1):
+        with mock.patch("wallora.ipc.os.getpid", return_value=1):
             response = self.server.dispatch({"cmd": "ping"})
         self.assertEqual(response["protocol"], PROTOCOL_VERSION)
         self.assertEqual(response["cmd"], "ping")

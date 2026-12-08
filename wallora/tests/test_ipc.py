@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux import ipc
+from wallora import ipc
 
 
 class FakeSteam:

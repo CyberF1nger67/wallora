@@ -6,7 +6,7 @@ import logging
 from . import displays as displays_mod
 from . import engine as engine_mod
 from .engine import EngineError
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 
 
 class PlaybackMixin:

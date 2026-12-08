@@ -22,7 +22,7 @@ from . import engine as engine_mod
 from .config import Config
 from .shell import run_text
 
-LOG = logging.getLogger("wpe-linux.windows")
+LOG = logging.getLogger("wallora.windows")
 
 
 class WindowWatcher:
@@ -58,7 +58,7 @@ class WindowWatcher:
             LOG.warning(
                 "KWin window detection is unavailable on this Plasma session; "
                 "pause and unload on fullscreen will not trigger. Check python3-dbus and "
-                "python3-gobject (see `wpe-linux doctor`)."
+                "python3-gobject (see `wallora doctor`)."
             )
 
     def stop(self) -> None:
@@ -166,9 +166,9 @@ class WindowWatcher:
 
             return window_levels([display.name for display in self._displays()])
         out = run_text([
-            "gdbus", "call", "--session", "--dest", "org.wpe_linux.Windows",
-            "--object-path", "/org/wpe_linux/Windows",
-            "--method", "org.wpe_linux.Windows.GetState",
+            "gdbus", "call", "--session", "--dest", "org.wallora.Windows",
+            "--object-path", "/org/wallora/Windows",
+            "--method", "org.wallora.Windows.GetState",
         ])
         if not out:
             return None

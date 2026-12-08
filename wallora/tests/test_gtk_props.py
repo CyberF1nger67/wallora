@@ -1,7 +1,7 @@
 """GTK 4 wallpaper properties editor: loading, controls and saving.
 
-Ответы демона подменяются; проверяем, какие поля появляются и что уходит в set-wallpaper-settings.
-Нужны GTK 4 и дисплей; без них тесты пропускаются.
+Daemon replies are replaced; we check which fields appear and what goes to set-wallpaper-settings.
+GTK 4 and a display are required; without them the tests are skipped.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux import gtk_common, gtk_picker
+from wallora import gtk_common, gtk_picker
 from tests.test_gtk_picker import FakeRequest, pump_until, write_jpeg
 
 HAVE_GTK = gtk_common.available()
@@ -68,9 +68,9 @@ class PropsTests(unittest.TestCase):
         self.assertTrue(pump_until(lambda: self.picker._props_form is not None))
         form = self.picker._props_form
         keys = [field[0] for field in form._fields]
-        self.assertEqual(keys, ["speed", "count", "tint", "fancy", "mode"])  # group становится подписью
+        self.assertEqual(keys, ["speed", "count", "tint", "fancy", "mode"])  # group becomes the label
         values = form.values()
-        self.assertEqual(values["speed"], 2.5)  # сохранённое значение важнее значения по умолчанию
+        self.assertEqual(values["speed"], 2.5)  # a saved value takes precedence over the default
         self.assertEqual(values["fancy"], True)
         self.assertEqual(values["mode"], "b")
 

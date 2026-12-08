@@ -6,8 +6,8 @@ would otherwise only show up when a user picks that preset.
 
 import unittest
 
-from wpe_linux.config import DEFAULTS, PRESETS
-from wpe_linux.options import OPTIONS, coerce_option
+from wallora.config import DEFAULTS, PRESETS
+from wallora.options import OPTIONS, coerce_option
 
 
 class PresetsTest(unittest.TestCase):

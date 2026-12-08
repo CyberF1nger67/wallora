@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 
-LOG = logging.getLogger("wpe-linux.displays")
+LOG = logging.getLogger("wallora.displays")
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from wpe_linux import displays
+from wallora import displays
 
 
 KSCREEN_SAMPLE = """

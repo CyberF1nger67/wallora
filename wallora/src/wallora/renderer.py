@@ -19,7 +19,7 @@ from .errors import EngineError
 if TYPE_CHECKING:
     from .engine import EngineSpec
 
-LOG = logging.getLogger("wpe-linux.engine")
+LOG = logging.getLogger("wallora.engine")
 
 
 def _group_exists(pgid: int) -> bool:

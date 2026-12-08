@@ -1,9 +1,9 @@
-"""Чистая логика пикера: фильтр, подписи мониторов, текст свойств, режимы."""
+"""Pure picker logic: filter, monitor labels, property text, modes."""
 
 import unittest
 
-from wpe_linux.pickerlogic import display_choices, filter_entries, plain_text, property_field
-from wpe_linux.settings_schema import detect_mode
+from wallora.pickerlogic import display_choices, filter_entries, plain_text, property_field
+from wallora.settings_schema import detect_mode
 
 
 class PickerLogicTests(unittest.TestCase):
@@ -39,7 +39,7 @@ if __name__ == "__main__":
 
 class PerformanceModeTests(unittest.TestCase):
     def test_detect_mode_matches_presets(self):
-        from wpe_linux.config import PRESETS
+        from wallora.config import PRESETS
 
         for name, values in PRESETS.items():
             self.assertEqual(detect_mode(dict(values)), name)

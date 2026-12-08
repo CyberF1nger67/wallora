@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Build the linux-wallpaperengine renderer and install it under
-# ~/.local/opt/wpe-linux/engine.
+# ~/.local/opt/wallora/engine.
 #
 # The default mode builds inside a Fedora container, which keeps the host
 # clean and makes the build reproducible.  Pass --native to build with the
@@ -21,8 +21,8 @@ UPSTREAM="https://github.com/Almamu/linux-wallpaperengine.git"
 # Tested upstream revision (2026-10-30).  Update deliberately.
 DEFAULT_REF="${WPE_ENGINE_REF:-a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe}"
 FEDORA_VERSION="${WPE_FEDORA_VERSION:-$(rpm -E %fedora 2>/dev/null || echo 45)}"
-IMAGE="${WPE_BUILD_IMAGE:-wpe-linux-build:${FEDORA_VERSION}}"
-# The renderer source is the engine-src folder next to the wpe-linux folder
+IMAGE="${WPE_BUILD_IMAGE:-wallora-build:${FEDORA_VERSION}}"
+# The renderer source is the engine-src folder next to the wallora folder
 # (the layout of the full project).  Fall back to the vendor/ location used
 # by a standalone checkout.
 if [[ -d "$ROOT/../engine-src/src" ]]; then
@@ -31,7 +31,7 @@ else
     DEFAULT_SOURCE="$ROOT/vendor/linux-wallpaperengine"
 fi
 SOURCE="${WPE_ENGINE_SRC:-$DEFAULT_SOURCE}"
-PREFIX="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
+PREFIX="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
 REF="$DEFAULT_REF"
 MODE="container"
 JOBS="$(nproc 2>/dev/null || echo 4)"
@@ -146,7 +146,7 @@ install_engine() {
     mkdir -p "$PREFIX"
     cp -a "$output/." "$PREFIX/"
     # kissfft is linked with an absolute build runpath, so ship it next to the
-    # binary and prepend the directory to LD_LIBRARY_PATH (done by wpe-linux).
+    # binary and prepend the directory to LD_LIBRARY_PATH (done by wallora).
     if [[ -d "$libdir" ]]; then
         cp -a "$libdir"/libkissfft* "$PREFIX/" 2>/dev/null || true
     fi
@@ -171,4 +171,4 @@ if [[ "$INSTALL" == "1" ]]; then
 fi
 
 say "Done."
-say "Set engine.binary in ~/.config/wpe-linux/config.json only if auto-detection fails."
+say "Set engine.binary in ~/.config/wallora/config.json only if auto-detection fails."

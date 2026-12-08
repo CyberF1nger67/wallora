@@ -7,7 +7,7 @@ import threading
 import time
 from .engine import EngineProcess
 
-LOG = logging.getLogger("wpe-linux.daemon")
+LOG = logging.getLogger("wallora.daemon")
 
 
 class RetirementMixin:

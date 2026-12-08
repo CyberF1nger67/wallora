@@ -267,7 +267,7 @@ int main (int argc, char** argv) {
     int retry_ms = 250;
     int once = 0;
     int quiet = 0;
-    const char* title = "wpe-linux desktop";
+    const char* title = "wallora desktop";
 
     for (int i = 1; i < argc; i++) {
 	if (strcmp (argv[i], "--pid") == 0 && i + 1 < argc) {

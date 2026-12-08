@@ -1,14 +1,14 @@
-"""Палитра и размеры интерфейса пикера.
+"""Palette and sizes of the picker UI.
 
-Без зависимостей от GUI-библиотек: значения использует окно GTK (gtk_picker.py) и общая логика.
+No GUI-library dependencies: the GTK window (gtk_picker.py) and shared logic use these values.
 """
 
 from __future__ import annotations
 
-# ----- палитра -----------------------------------------------------------
+# ----- palette -----------------------------------------------------------
 #
-# Один нейтральный тёмный фон, несколько уровней поверхностей и один акцент.
-# Никаких градиентов и лишних цветов: интерфейс должен уступать обоям.
+# One neutral dark background, several surface levels and one accent color.
+# No gradients or extra colors: the UI should stay out of the way of the wallpapers.
 
 BG = "#0a0c10"
 SURFACE = "#11141a"
@@ -31,4 +31,4 @@ RADIUS = 12
 # One height for every control in a row (buttons, fields, selects, icon buttons),
 # so toolbars and footers line up.
 CONTROL_H = 36
-BUTTON_GAP = 8  # одинаковый зазор между кнопками во всех панелях
+BUTTON_GAP = 8  # same gap between buttons in all panels

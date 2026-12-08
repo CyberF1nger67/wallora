@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from wpe_linux.config import Config, coerce_wallpaper_value
+from wallora.config import Config, coerce_wallpaper_value
 
 
 class WallpaperSettingsTests(unittest.TestCase):
@@ -65,7 +65,7 @@ if __name__ == "__main__":
 
 class GlobalSettingsTests(unittest.TestCase):
     def test_global_values_are_validated(self):
-        from wpe_linux.config import coerce_global_value
+        from wallora.config import coerce_global_value
 
         self.assertEqual(coerce_global_value("fps", "60"), 60)
         self.assertIs(coerce_global_value("desktop_icons", "off"), False)
@@ -93,15 +93,15 @@ class GlobalSettingsTests(unittest.TestCase):
 
 
 class DaemonWallpaperSettingsTests(unittest.TestCase):
-    """Регрессия: команда wallpaper-settings падала с NameError из-за импорта."""
+    """Regression: the wallpaper-settings command failed with NameError due to an import."""
 
     def test_get_wallpaper_settings_returns_properties_and_assignment(self):
         import json
         import threading
         from types import SimpleNamespace
 
-        from wpe_linux.catalog import Wallpaper
-        from wpe_linux.daemon import Daemon
+        from wallora.catalog import Wallpaper
+        from wallora.daemon import Daemon
 
         with tempfile.TemporaryDirectory() as tmp:
             daemon = Daemon.__new__(Daemon)

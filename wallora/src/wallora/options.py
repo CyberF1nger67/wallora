@@ -6,7 +6,7 @@ and the value validation are all derived from this table, so adding an option
 means adding one line.
 
 Scopes:
-    engine     engine-wide setting, edited in the picker's "Общие настройки"
+    engine     engine-wide setting, edited in the picker's "General settings"
                window (the wallpaper settings are also global defaults)
     wallpaper  stored per wallpaper, follows the wallpaper to any monitor
     display    may be overridden for a single display
@@ -129,9 +129,9 @@ CHOICES: dict[str, set[str]] = {o.name: set(o.choices) for o in OPTIONS.values()
 
 
 def to_bool(value: Any, default: bool = False) -> bool:
-    """Значение настройки как bool. None → default; строки "1/true/yes/on" → True.
+    """Setting value as a bool. None → default; strings "1/true/yes/on" → True.
 
-    Единственная функция такого рода: её используют и реестр, и движок.
+    The only function of its kind: both the registry and the engine use it.
     """
     if value is None:
         return default

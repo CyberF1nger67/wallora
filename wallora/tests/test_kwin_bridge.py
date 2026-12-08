@@ -9,10 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import foreground, kwin_bridge
-from wpe_linux.daemon import Daemon
-from wpe_linux.fullscreen import WindowWatcher
-from wpe_linux.engine import Session
+from wallora import foreground, kwin_bridge
+from wallora.daemon import Daemon
+from wallora.fullscreen import WindowWatcher
+from wallora.engine import Session
 
 KDE = Session(session_type="wayland", desktop="KDE", wayland=True, x11=False, display=None)
 
@@ -123,14 +123,14 @@ class DaemonKDETests(unittest.TestCase):
     def test_kde_uses_bridge_levels_not_gnome_service(self):
         bridge = SimpleNamespace(running=True)
         daemon = self._daemon(KDE, bridge)
-        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE), \
-             mock.patch("wpe_linux.fullscreen.run_text", side_effect=AssertionError("gdbus must not be used")), \
-             mock.patch("wpe_linux.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
+        with mock.patch("wallora.fullscreen.engine_mod.detect_session", return_value=KDE), \
+             mock.patch("wallora.fullscreen.run_text", side_effect=AssertionError("gdbus must not be used")), \
+             mock.patch("wallora.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
             self.assertEqual(daemon.windows.query_windows(), {"DP-1": "fullscreen"})
 
     def test_kde_without_running_bridge_reports_unknown(self):
         daemon = self._daemon(KDE, None)
-        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE):
+        with mock.patch("wallora.fullscreen.engine_mod.detect_session", return_value=KDE):
             self.assertIsNone(daemon.windows.query_windows())
 
     def test_fullscreen_on_kde_pauses_or_unloads_the_monitor(self):
@@ -142,8 +142,8 @@ class DaemonKDETests(unittest.TestCase):
             assignment=lambda name: "wallpaper",
         )
         daemon.windows.levels = {}
-        with mock.patch("wpe_linux.fullscreen.engine_mod.detect_session", return_value=KDE), \
-             mock.patch("wpe_linux.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
+        with mock.patch("wallora.fullscreen.engine_mod.detect_session", return_value=KDE), \
+             mock.patch("wallora.kwin_bridge.window_levels", return_value={"DP-1": "fullscreen"}):
             changed = daemon.windows.refresh()
         self.assertTrue(changed)
         self.assertEqual(daemon.windows.levels, {"DP-1": "fullscreen"})

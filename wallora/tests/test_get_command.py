@@ -1,6 +1,6 @@
 import unittest
 
-from wpe_linux.workshop import parse_workshop_id
+from wallora.workshop import parse_workshop_id
 
 
 class ParseWorkshopIdTests(unittest.TestCase):

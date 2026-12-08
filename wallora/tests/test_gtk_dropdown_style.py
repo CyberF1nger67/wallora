@@ -1,10 +1,10 @@
-"""Выпадающие списки GTK: строка выбранного пункта в кнопке не окрашивается темой."""
+"""GTK dropdowns: the selected item's text on the button is not colored by the theme."""
 
 import unittest
 
 HAVE_GTK = False
 try:
-    from wpe_linux import gtk_common
+    from wallora import gtk_common
     HAVE_GTK = gtk_common.available()
 except Exception:  # pragma: no cover
     gtk_common = None

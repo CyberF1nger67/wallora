@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from wpe_linux import engine
+from wallora import engine
 
 
 def _alive(pid: int) -> bool:

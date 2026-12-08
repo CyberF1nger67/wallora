@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux.config import Config
-from wpe_linux.fullscreen import WindowWatcher
-from wpe_linux.power import PowerState
+from wallora.config import Config
+from wallora.fullscreen import WindowWatcher
+from wallora.power import PowerState
 
 
 class PowerStateTests(unittest.TestCase):

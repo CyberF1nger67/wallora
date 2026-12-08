@@ -43,7 +43,7 @@ __all__ = [
 ]
 
 
-# Окно выбора: только GTK 4. Старое значение "tk" в конфиге заменяется на "auto".
+# Picker: GTK 4 only. An old "tk" value in the config is replaced with "auto".
 PICKER_CHOICES = ("auto", "gtk")
 
 DEFAULTS: dict[str, Any] = {
@@ -86,7 +86,7 @@ DEFAULTS: dict[str, Any] = {
         "env": {},
     },
     "ui": {
-        # Окно выбора: auto или gtk (единственное окно — GTK 4).
+        # Picker: auto or gtk (GTK 4 is the only picker).
         "picker": "auto",
     },
     "displays": {},

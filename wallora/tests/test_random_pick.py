@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import catalog as cat
+from wallora import catalog as cat
 
 
 def _entry(ref, source):

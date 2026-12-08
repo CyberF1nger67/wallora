@@ -1,4 +1,4 @@
-"""Сетка обоев GTK 4: карточки, поиск, выбор, миниатюры."""
+"""Wallpaper grid on GTK 4: cards, search, selection, thumbnails."""
 
 from __future__ import annotations
 from .i18n import tr
@@ -16,7 +16,7 @@ SEARCH_DELAY_MS = 150
 
 
 class GridMixin:
-    """Методы, которые GtkPicker берёт через наследование (состояние — на экземпляре)."""
+    """Methods that GtkPicker inherits (state is kept on the instance)."""
 
     def _build_grid(self) -> Gtk.Widget:
         self.flow = Gtk.FlowBox()
@@ -35,8 +35,8 @@ class GridMixin:
         self.flow.set_filter_func(self._filter_card)
         self.flow.connect("selected-children-changed", self._on_selection_changed)
 
-        # Viewport сам прокручивает к фокусу и при клике мышью двигает сетку.
-        # Отключаем это, а для стрелок/PageUp/PageDown подтягиваем карточку вручную.
+        # Viewport scrolls to focus by itself and moves the grid on mouse clicks.
+        # We disable that, and for arrows/PageUp/PageDown we scroll to the card manually.
         viewport = Gtk.Viewport()
         viewport.set_scroll_to_focus(False)
         viewport.set_child(self.flow)
@@ -54,7 +54,7 @@ class GridMixin:
             GLib.idle_add(self._reveal_selected)
 
     def _reveal_selected(self) -> bool:
-        """Минимальная прокрутка, чтобы выбранная карточка была видна целиком."""
+        """Minimum scroll so that the selected card is fully visible."""
         selected = self.flow.get_selected_children()
         if not selected:
             return False
@@ -71,7 +71,7 @@ class GridMixin:
         return False
 
     def _fill_grid(self) -> None:
-        """Строит карточки один раз на загрузку; поиск лишь скрывает их фильтром."""
+        """Builds the cards once on load; search only hides them with a filter."""
         child = self.flow.get_first_child()
         while child is not None:
             following = child.get_next_sibling()
@@ -148,7 +148,7 @@ class GridMixin:
         return False
 
     def _load_thumb(self, path: str | None, size: tuple[int, int], picture) -> None:
-        """Декодирует картинку в фоне и ставит её в picture (кэш по пути и размеру)."""
+        """Decodes the picture in the background and sets it on picture (cache by path and size)."""
         if not path or not os.path.isfile(path):
             return
         key = (path, size)
@@ -159,7 +159,7 @@ class GridMixin:
 
         def done(pixbuf, _error) -> None:
             if pixbuf is None:
-                return  # битый файл — карточка останется без картинки
+                return  # broken file: the card stays without a picture
             texture = Gdk.Texture.new_for_pixbuf(pixbuf)
             self._textures[key] = texture
             picture.set_paintable(texture)
@@ -187,7 +187,7 @@ class GridMixin:
         self._set_selection_enabled(self._selected is not None)
 
     def _visible_entries(self) -> list[dict[str, Any]]:
-        """Обои в том порядке, в котором они показаны в сетке (с учётом поиска)."""
+        """Wallpapers in the order shown in the grid (taking search into account)."""
         result = []
         child = self.flow.get_child_at_index(0)
         index = 0
@@ -199,7 +199,7 @@ class GridMixin:
         return result
 
     def _select_entry(self, entry: dict[str, Any]) -> None:
-        """Выделяет в сетке карточку с тем же ref, что у entry."""
+        """Selects in the grid the card with the same ref as entry."""
         ref = entry.get("ref") or entry.get("id")
         child = self.flow.get_child_at_index(0)
         index = 0

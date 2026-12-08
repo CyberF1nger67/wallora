@@ -11,10 +11,10 @@
  * restack, so reacting to that signal would create an endless loop.  Mutter
  * maintains the desktop layer by itself after the initial lower().
  *
- * It also exports org.wpe_linux.Windows on the session bus.  GetState()
+ * It also exports org.wallora.Windows on the session bus.  GetState()
  * returns a JSON list with one entry per monitor ({x, y, width, height,
  * level}) where level is none, normal, maximized or fullscreen for the
- * windows on the active workspace.  The wpe-linux daemon uses it to pause the
+ * windows on the active workspace.  The wallora daemon uses it to pause the
  * wallpaper while another window is open.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -27,13 +27,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const WINDOW_TITLE_PREFIX = 'wpe-linux';
-const WM_CLASS_HINTS = ['wallpaperengine', 'wpe-linux', 'linux-wallpaperengine'];
-const BUS_NAME = 'org.wpe_linux.Windows';
-const OBJECT_PATH = '/org/wpe_linux/Windows';
+const WINDOW_TITLE_PREFIX = 'wallora';
+const WM_CLASS_HINTS = ['wallpaperengine', 'wallora', 'linux-wallpaperengine'];
+const BUS_NAME = 'org.wallora.Windows';
+const OBJECT_PATH = '/org/wallora/Windows';
 const INTERFACE_XML = `
 <node>
-  <interface name="org.wpe_linux.Windows">
+  <interface name="org.wallora.Windows">
     <method name="GetState">
       <arg type="s" direction="out" name="state"/>
     </method>
@@ -41,7 +41,7 @@ const INTERFACE_XML = `
 </node>`;
 const LEVEL_RANK = {none: 0, normal: 1, maximized: 2, fullscreen: 3};
 
-export default class WpeLinuxExtension extends Extension {
+export default class WalloraExtension extends Extension {
     enable() {
         this._display = global.display;
         this._handled = new Set();
@@ -71,7 +71,7 @@ export default class WpeLinuxExtension extends Extension {
             this._nameId = Gio.bus_own_name_on_connection(
                 Gio.DBus.session, BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null);
         } catch (error) {
-            logError(error, 'wpe-linux: cannot export the window state service');
+            logError(error, 'wallora: cannot export the window state service');
         }
     }
 
@@ -81,7 +81,7 @@ export default class WpeLinuxExtension extends Extension {
             if (this._nameId)
                 Gio.bus_unown_name(this._nameId);
         } catch (error) {
-            logError(error, 'wpe-linux: cannot remove the window state service');
+            logError(error, 'wallora: cannot remove the window state service');
         }
         this._dbus = null;
         this._nameId = 0;
@@ -117,7 +117,7 @@ export default class WpeLinuxExtension extends Extension {
                     monitor.level = level;
             }
         } catch (error) {
-            logError(error, 'wpe-linux: cannot read window state');
+            logError(error, 'wallora: cannot read window state');
         }
         return JSON.stringify(monitors);
     }
@@ -133,7 +133,7 @@ export default class WpeLinuxExtension extends Extension {
                 window.stick();
             window.lower();
         } catch (error) {
-            logError(error, 'wpe-linux: cannot lower wallpaper window');
+            logError(error, 'wallora: cannot lower wallpaper window');
         }
     }
 

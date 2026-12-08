@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from wpe_linux import desktop_icons
+from wallora import desktop_icons
 
 
 def fake_run(installed, enabled, record=None):
@@ -25,13 +25,13 @@ class DesktopIconsTests(unittest.TestCase):
         self.assertTrue(desktop_icons.is_provider("ding@rastersoft.com"))
         self.assertTrue(desktop_icons.is_provider("gtk4-ding@smedius.gitlab.com"))
         self.assertTrue(desktop_icons.is_provider("desktop-icons@csoriano"))
-        self.assertFalse(desktop_icons.is_provider("wpe-linux@local"))
+        self.assertFalse(desktop_icons.is_provider("wallora@local"))
         self.assertFalse(desktop_icons.is_provider("dash-to-dock@micxgx.gmail.com"))
 
     def test_enables_installed_provider(self):
         record = []
-        installed = ["wpe-linux@local", "ding@rastersoft.com", "gtk4-ding@smedius.gitlab.com"]
-        with mock.patch.object(desktop_icons, "_run", fake_run(installed, ["wpe-linux@local"], record)):
+        installed = ["wallora@local", "ding@rastersoft.com", "gtk4-ding@smedius.gitlab.com"]
+        with mock.patch.object(desktop_icons, "_run", fake_run(installed, ["wallora@local"], record)):
             result = desktop_icons.ensure_enabled()
         self.assertEqual(result["action"], "enabled")
         self.assertEqual(record, ["gtk4-ding@smedius.gitlab.com"])
@@ -45,7 +45,7 @@ class DesktopIconsTests(unittest.TestCase):
         self.assertEqual(record, [])
 
     def test_missing_provider(self):
-        with mock.patch.object(desktop_icons, "_run", fake_run(["wpe-linux@local"], [])):
+        with mock.patch.object(desktop_icons, "_run", fake_run(["wallora@local"], [])):
             self.assertEqual(desktop_icons.ensure_enabled()["action"], "missing")
 
     def test_no_gnome_extensions_tool(self):

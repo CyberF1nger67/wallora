@@ -5,8 +5,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from wpe_linux import kde_icons
-from wpe_linux.engine import Session, layer_for
+from wallora import kde_icons
+from wallora.engine import Session, layer_for
 
 
 def kde_session():
@@ -69,7 +69,7 @@ class KDEIconsDefaultTests(unittest.TestCase):
     """The icons layer is used only once the Plasma workaround is actually in place."""
 
     def _config(self, data=None):
-        from wpe_linux.config import Config
+        from wallora.config import Config
 
         config = Config(Path(tempfile.mkdtemp()) / "config.json", data or {})
         config.normalise()
@@ -89,7 +89,7 @@ class KDEIconsDefaultTests(unittest.TestCase):
 
 class KDEIconsEnsureTests(unittest.TestCase):
     def _daemon(self, is_kde=True, kde_icons=True):
-        from wpe_linux.daemon import Daemon
+        from wallora.daemon import Daemon
 
         daemon = Daemon.__new__(Daemon)
         daemon.config = SimpleNamespace(
@@ -103,7 +103,7 @@ class KDEIconsEnsureTests(unittest.TestCase):
 
     def test_applies_and_reconciles_on_success(self):
         daemon, session = self._daemon()
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=session), \
+        with mock.patch("wallora.daemon.engine_mod.detect_session", return_value=session), \
              mock.patch.object(daemon, "_apply_kde_icons", return_value=None) as apply:
             daemon._ensure_kde_icons()
         apply.assert_called_once_with(True)
@@ -112,7 +112,7 @@ class KDEIconsEnsureTests(unittest.TestCase):
 
     def test_retries_later_when_plasma_is_not_ready(self):
         daemon, session = self._daemon()
-        with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=session), \
+        with mock.patch("wallora.daemon.engine_mod.detect_session", return_value=session), \
              mock.patch.object(daemon, "_apply_kde_icons", return_value="plasmashell is not running") as apply:
             daemon._ensure_kde_icons()
             daemon._ensure_kde_icons()  # within the retry window: no second attempt
@@ -123,7 +123,7 @@ class KDEIconsEnsureTests(unittest.TestCase):
     def test_does_nothing_outside_plasma_or_when_off(self):
         for is_kde, icons_on in [(False, True), (True, False)]:
             daemon, session = self._daemon(is_kde=is_kde, kde_icons=icons_on)
-            with mock.patch("wpe_linux.daemon.engine_mod.detect_session", return_value=session), \
+            with mock.patch("wallora.daemon.engine_mod.detect_session", return_value=session), \
                  mock.patch.object(daemon, "_apply_kde_icons") as apply:
                 daemon._ensure_kde_icons()
             apply.assert_not_called()

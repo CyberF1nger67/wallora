@@ -1,7 +1,7 @@
-"""Удаление через Gtk.AlertDialog (диалог подменяется) и «Скачать по ссылке».
+"""Deletion via Gtk.AlertDialog (the dialog is replaced) and "Download by link".
 
-Диалог не открывается: GtkPicker.alert_factory заменяется записывающим фейком,
-ответ пользователя задаётся в тесте. Нужны GTK 4 и дисплей; без них тесты пропускаются.
+The dialog is not opened: GtkPicker.alert_factory is replaced with a recording fake,
+and the user's answer is set in the test. GTK 4 and a display are required; without them the tests are skipped.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import os
 import unittest
 from unittest import mock
 
-from wpe_linux import gtk_common, gtk_picker
+from wallora import gtk_common, gtk_picker
 from tests.test_gtk_picker import FakeRequest, pump_until, write_jpeg
 
 HAVE_GTK = gtk_common.available()
@@ -18,7 +18,7 @@ HAVE_DISPLAY = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY
 
 
 class FakeAlert:
-    """Записывает настройку диалога и отвечает по команде теста."""
+    """Records the dialog setting and answers as the test instructs."""
 
     created: list["FakeAlert"] = []
 
@@ -109,7 +109,7 @@ class DeleteAndLinkTests(unittest.TestCase):
         self.assertIn("Сейчас показывается на: DP-1", alert.detail)
         self.assertIn("Steam может вернуть файлы.", alert.detail)
         self.assertEqual(self.request.deletes[0], {"ref": "workshop:9", "confirm": False})
-        self.assertEqual(self._confirm_calls(), [])  # до ответа ничего не удаляем
+        self.assertEqual(self._confirm_calls(), [])  # nothing is deleted until the answer comes in
 
     def test_cancel_does_not_delete(self) -> None:
         self.picker.delete_selected()
@@ -140,7 +140,7 @@ class DeleteAndLinkTests(unittest.TestCase):
         self.picker.download_by_link()
         window = self.picker._link_window
         window.entry.set_text("https://steamcommunity.com/sharedfiles/filedetails/?id=123")
-        with mock.patch("wpe_linux.workshop.open_workshop_item", return_value=(True, "Открываю Steam")) as opener:
+        with mock.patch("wallora.workshop.open_workshop_item", return_value=(True, "Открываю Steam")) as opener:
             window.submit()
             self.assertTrue(pump_until(lambda: self.picker.status.get_text() == "Открываю Steam"))
         opener.assert_called_once_with("https://steamcommunity.com/sharedfiles/filedetails/?id=123")

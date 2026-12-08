@@ -1,8 +1,8 @@
-"""Магазин Workshop на GTK 4: фильтры слева, сетка карточек, пагинация.
+"""Workshop store on GTK 4: filters on the left, card grid, paging.
 
-Магазин Workshop. Запросы к Steam и загрузка миниатюр идут в фоне
-(run_background_checked), результат попадает в интерфейс через GLib.idle_add. Чипы
-фильтров получают одинаковую ширину внутри группы, высоту CONTROL_H.
+The Workshop store. Requests to Steam and thumbnail loading run in the background
+(run_background_checked); results reach the UI through GLib.idle_add. Filter chips
+get the same width within a group, height CONTROL_H.
 """
 
 from __future__ import annotations
@@ -34,13 +34,13 @@ from .gtk_common import (
 
 PAGE_SIZE = 24
 INSTALL_CHECK_SECONDS = 10
-CHIP_COLUMN_W = (FILTER_W - 44) // 2  # две таблетки в ряд внутри колонки фильтров
-# Строка статуса всегда занимает это место, даже пустая: иначе карточка меняет высоту,
-# когда появляется «Скачивается…», и кнопка «Скачать» съезжает вниз.
+CHIP_COLUMN_W = (FILTER_W - 44) // 2  # two chips in a row inside the filter column
+# The status row always takes this space, even when empty: otherwise the card changes height
+# when "Downloading..." appears, and the Download button moves down.
 STATUS_H = 18
 
 class _Card:
-    """Виджеты одной карточки Workshop и её состояние."""
+    """Widgets of one Workshop card and its state."""
 
     def __init__(self, item: dict[str, Any], box, picture, status, button) -> None:
         self.item = item
@@ -67,7 +67,7 @@ class _Card:
 
 
 class StoreView:
-    """Магазин Workshop внутри главного окна."""
+    """Workshop store inside the main window."""
 
     def __init__(self, on_status: Callable[[str], None], on_installed: Callable[[], None]) -> None:
         self._on_status = on_status
@@ -91,7 +91,7 @@ class StoreView:
         self.root.append(self._build_pager())
         self.reload()
 
-    # ----- сборка --------------------------------------------------------
+    # ----- building ------------------------------------------------------
 
     def _build_top(self) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -133,9 +133,9 @@ class StoreView:
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         body.set_vexpand(True)
 
-        # EXTERNAL, а не NEVER: при NEVER окно прокрутки растёт вслед за самым
-        # широким содержимым (крупный шрифт, длинные подписи) и панель «разъезжается».
-        # Здесь ширина остаётся ровно FILTER_W, лишнее обрезается.
+        # EXTERNAL, not NEVER: with NEVER the scrolled window grows along with the widest
+        # content (large font, long labels) and the panel drifts apart.
+        # Here the width stays exactly FILTER_W; the excess is clipped.
         filters = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.EXTERNAL)
         filters.set_propagate_natural_width(False)
         filters.set_hexpand(False)
@@ -182,7 +182,7 @@ class StoreView:
     def _build_filters(self) -> Gtk.Widget:
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         panel.set_margin_start(8)
-        panel.set_margin_end(14)  # запас под полосу прокрутки
+        panel.set_margin_end(14)  # room for the scrollbar
         panel.set_margin_top(4)
         panel.append(_label(tr("Фильтры"), "heading"))
 
@@ -263,7 +263,7 @@ class StoreView:
         bar.append(key_button)
         return bar
 
-    # ----- фильтры ------------------------------------------------------
+    # ----- filters -----------------------------------------------------
 
     def _on_type_toggled(self, button: Gtk.ToggleButton, key: str) -> None:
         if button.get_active() and key != self._type_key:
@@ -294,7 +294,7 @@ class StoreView:
         period_key = store.PERIODS[index][0] if index < len(store.PERIODS) else "all"
         return store.build_filters(self._type_key, genres, period_key, self.mature.get_active())
 
-    # ----- данные -------------------------------------------------------
+    # ----- data --------------------------------------------------------
 
     def reload(self) -> None:
         self._page = 1
@@ -333,7 +333,7 @@ class StoreView:
 
         def done(result) -> None:
             if request_id != self._request_id:
-                return  # ответ на устаревший запрос
+                return  # response to a stale request
             self._busy = False
             items, installed = result
             self._installed = installed
@@ -403,10 +403,10 @@ class StoreView:
         picture.set_can_shrink(True)
         picture.set_size_request(CARD_W - 4, THUMB_H - 4)
         picture.add_css_class("thumb")
-        picture.add_css_class("store-thumb")  # обводка картинки в магазине (см. css_text)
+        picture.add_css_class("store-thumb")  # picture outline in the store (see css_text)
         box.append(picture)
 
-        # Кнопка сразу под картинкой: так она ближе к обоям, а подписи идут ниже.
+        # The button sits right under the picture, closer to the wallpaper; labels go below.
         item_id = item["id"]
         button = make_button(tr("Скачать"))
         button.add_css_class("card-download")
@@ -458,7 +458,7 @@ class StoreView:
 
             run_background(work, done, executor=THUMB_POOL)
 
-    # ----- загрузка и установка -----------------------------------------
+    # ----- download and install -----------------------------------------
 
     def _download(self, item_id: str) -> None:
         from .workshop import open_workshop_item
@@ -504,7 +504,7 @@ class StoreView:
         run_background(store.installed_item_ids, done)
         return True
 
-    # ----- ключ Steam ---------------------------------------------------
+    # ----- Steam key ---------------------------------------------------
 
     def open_key_dialog(self) -> None:
         from .gtk_dialogs import open_key_window
@@ -512,7 +512,7 @@ class StoreView:
         open_key_window(self.root, self.reload)
 
     def discard(self) -> None:
-        """Останавливает таймеры, когда окно закрывают."""
+        """Stops the timers when the window is closed."""
         if self._checker_id:
             GLib.source_remove(self._checker_id)
             self._checker_id = 0
@@ -549,7 +549,7 @@ def _chip(text: str) -> Gtk.ToggleButton:
     button = Gtk.ToggleButton(label=text)
     button.add_css_class("chip")
     label = button.get_child()
-    if isinstance(label, Gtk.Label):  # без этого подпись не даёт кнопке стать уже
+    if isinstance(label, Gtk.Label):  # without this, the label keeps the button from becoming narrower
         label.set_ellipsize(Pango.EllipsizeMode.END)
         label.set_max_width_chars(1)
     button.set_tooltip_text(text)

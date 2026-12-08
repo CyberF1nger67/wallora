@@ -3,10 +3,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from wpe_linux.config import GLOBAL_KEYS, PRESETS, Config, coerce_global_value
-from wpe_linux.daemon import Daemon
-from wpe_linux.fullscreen import WindowWatcher
-from wpe_linux.power import PowerState
+from wallora.config import GLOBAL_KEYS, PRESETS, Config, coerce_global_value
+from wallora.daemon import Daemon
+from wallora.fullscreen import WindowWatcher
+from wallora.power import PowerState
 
 
 def make_daemon(engine: dict) -> Daemon:
@@ -49,21 +49,21 @@ class BatteryTests(unittest.TestCase):
 class LockIdleTests(unittest.TestCase):
     def test_lock_via_loginctl(self):
         daemon = make_daemon({"pause_on_lock": True})
-        with mock.patch("wpe_linux.power.run_text", return_value="yes"):
+        with mock.patch("wallora.power.run_text", return_value="yes"):
             self.assertTrue(daemon.power.screen_locked())
-        with mock.patch("wpe_linux.power.run_text", return_value=""):
+        with mock.patch("wallora.power.run_text", return_value=""):
             self.assertFalse(daemon.power.screen_locked())
 
     def test_lock_disabled(self):
         daemon = make_daemon({"pause_on_lock": False})
-        with mock.patch("wpe_linux.power.run_text", return_value="yes"):
+        with mock.patch("wallora.power.run_text", return_value="yes"):
             self.assertFalse(daemon.power.screen_locked())
 
     def test_idle_threshold(self):
         daemon = make_daemon({"pause_on_idle": 5})
-        with mock.patch("wpe_linux.power.run_text", return_value="(uint64 299999,)"):
+        with mock.patch("wallora.power.run_text", return_value="(uint64 299999,)"):
             self.assertFalse(daemon.power.user_idle())
-        with mock.patch("wpe_linux.power.run_text", return_value="(uint64 300000,)"):
+        with mock.patch("wallora.power.run_text", return_value="(uint64 300000,)"):
             self.assertTrue(daemon.power.user_idle())
         self.assertFalse(make_daemon({"pause_on_idle": 0}).power.user_idle())
 
@@ -114,9 +114,9 @@ class WindowPauseTests(unittest.TestCase):
         payload = '[{"x":0,"y":0,"width":1920,"height":1080,"level":"maximized"},' \
                   '{"x":1920,"y":0,"width":1920,"height":1080,"level":"none"}]'
         out = "(" + repr(payload) + ",)"
-        with mock.patch("wpe_linux.fullscreen.run_text", return_value=out):
+        with mock.patch("wallora.fullscreen.run_text", return_value=out):
             self.assertEqual(daemon.windows.query_windows(), {"DP-1": "maximized", "HDMI-1": "none"})
-        with mock.patch("wpe_linux.fullscreen.run_text", return_value=""):
+        with mock.patch("wallora.fullscreen.run_text", return_value=""):
             self.assertIsNone(daemon.windows.query_windows())
 
     def test_refresh_uses_window_state(self):

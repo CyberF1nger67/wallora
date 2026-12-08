@@ -1,7 +1,7 @@
-"""Открытие окна выбора обоев (GTK 4).
+"""Opening the wallpaper picker window (GTK 4).
 
-Окно выбора обоев (GTK 4). Нужны PyGObject и дисплей; если их нет,
-команда сообщает об этом и завершается с ошибкой.
+The wallpaper picker window (GTK 4). Requires PyGObject and a display; if they are missing,
+the command reports it and exits with an error.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def picker_command() -> tuple[list[str], dict[str, str] | None]:
         return [arg0, "picker"], None
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
-    return [sys.executable, "-m", "wpe_linux", "picker"], env
+    return [sys.executable, "-m", "wallora", "picker"], env
 
 
 def _relaunch_picker() -> int:

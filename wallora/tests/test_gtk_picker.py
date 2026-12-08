@@ -1,6 +1,6 @@
 """GTK 4 picker: thumbnails, theme and the main window behaviour.
 
-Окно-тесты нужны GTK 4 и дисплей (X11 или Wayland); без них пропускаются.
+Window tests need GTK 4 and a display (X11 or Wayland); without them they are skipped.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import time
 import unittest
 from pathlib import Path
 
-from wpe_linux import gtk_picker, theme
+from wallora import gtk_picker, theme
 
 HAVE_GTK = gtk_picker.available()
 HAVE_DISPLAY = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
@@ -46,7 +46,7 @@ class ThemeTests(unittest.TestCase):
 
 
 class FakeRequest:
-    """Заменяет запросы к демону: отвечает списком и запоминает команды apply."""
+    """Replaces requests to the daemon: replies with a list and remembers apply commands."""
 
     def __init__(self, entries: list[dict]) -> None:
         self.entries = entries

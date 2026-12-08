@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from wpe_linux import pickerlogic as logic
+from wallora import pickerlogic as logic
 
 
 class FieldLogicTests(unittest.TestCase):
