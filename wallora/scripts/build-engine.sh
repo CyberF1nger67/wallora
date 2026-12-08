@@ -13,6 +13,8 @@
 #   ./scripts/build-engine.sh --source DIR     # use an existing checkout
 #   ./scripts/build-engine.sh --ref HASH       # pin another upstream commit
 #   ./scripts/build-engine.sh --prefix DIR     # install somewhere else
+#   ./scripts/build-engine.sh --cef-tarball F  # offline: CEF archive already downloaded
+#                                              # (also WPE_CEF_TARBALL=F)
 #
 set -euo pipefail
 
@@ -37,6 +39,8 @@ MODE="container"
 JOBS="$(nproc 2>/dev/null || echo 4)"
 INSTALL=1
 CLEAN=0
+# Local CEF archive (cef_binary_<version>_<platform>.tar.bz2): makes the build run without the network.
+CEF_TARBALL="${WPE_CEF_TARBALL:-}"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -48,6 +52,7 @@ while [[ $# -gt 0 ]]; do
         --jobs|-j) JOBS="$2"; shift ;;
         --no-install) INSTALL=0 ;;
         --clean) CLEAN=1 ;;
+        --cef-tarball) CEF_TARBALL="$2"; shift ;;
         --help|-h)
             sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -64,26 +69,8 @@ need() {
     command -v "$1" >/dev/null 2>&1 || { echo "Missing required command: $1" >&2; exit 1; }
 }
 
-prepare_source() {
-    if [[ -d "$SOURCE/.git" ]]; then
-        say "Using existing checkout: $SOURCE"
-        if [[ "$REF" != "HEAD" ]]; then
-            git -C "$SOURCE" fetch --tags --quiet origin || true
-            git -C "$SOURCE" checkout --quiet "$REF" || {
-                warn "Cannot check out $REF; staying on $(git -C "$SOURCE" rev-parse --short HEAD)"
-            }
-        fi
-    else
-        need git
-        say "Cloning linux-wallpaperengine into $SOURCE"
-        mkdir -p "$(dirname "$SOURCE")"
-        git clone --quiet "$UPSTREAM" "$SOURCE"
-        git -C "$SOURCE" checkout --quiet "$REF" 2>/dev/null || warn "Cannot check out $REF; using default branch"
-    fi
-    if [[ -f "$SOURCE/.gitmodules" ]]; then
-        git -C "$SOURCE" submodule update --init --recursive --quiet || warn "Submodule update failed"
-    fi
-}
+# shellcheck source=lib/engine_source.sh
+source "$ROOT/scripts/lib/engine_source.sh"
 
 build_native() {
     need cmake
@@ -91,6 +78,7 @@ build_native() {
     need g++
     say "Configuring native build"
     if [[ "$CLEAN" == "1" ]]; then rm -rf "$SOURCE/build"; fi
+    stage_cef
     cmake -S "$SOURCE" -B "$SOURCE/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     say "Building with $JOBS jobs"
     cmake --build "$SOURCE/build" -j "$JOBS"
@@ -118,6 +106,7 @@ build_container() {
 
     say "Configuring and building inside $RUNTIME"
     if [[ "$CLEAN" == "1" ]]; then rm -rf "$SOURCE/build"; fi
+    stage_cef
     $RUNTIME run --rm -i "${user_args[@]}" \
         -v "$SOURCE":/work:Z \
         -w /work \
