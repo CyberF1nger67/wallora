@@ -68,13 +68,38 @@ class LanguageSwitchTest(unittest.TestCase):
         self.assertEqual(i18n.normalise_language(None), "ru")
         self.assertEqual(i18n.normalise_language(" EN "), "en")
 
-    def test_saved_language_round_trips_through_the_config_dir(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(paths, "CONFIG_DIR", Path(tmp)):
-            self.assertEqual(i18n.load_saved_language(), "ru")
-            i18n.save_language("en")
-            self.assertEqual(i18n.get_language(), "en")
-            i18n.set_language("ru")
-            self.assertEqual(i18n.load_saved_language(), "en")
+    def test_language_is_stored_in_config_json_and_normalised(self):
+        from wallora.config import Config
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            config = Config.load(path)
+            self.assertEqual(config.data["ui"]["language"], "ru")
+            config.data["ui"]["language"] = "fr"
+            config.save()
+            self.assertEqual(Config.load(path).data["ui"]["language"], "ru")
+
+    def test_legacy_language_file_is_imported_once_and_removed(self):
+        from wallora.config import Config
+        with tempfile.TemporaryDirectory() as tmp:
+            legacy = Path(tmp) / "language"
+            legacy.write_text("en\n", encoding="utf-8")
+            path = Path(tmp) / "config.json"
+            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
+            self.assertFalse(legacy.exists())
+            # A later file must not be overridden by a stale legacy file.
+            legacy.write_text("ru\n", encoding="utf-8")
+            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
+
+    def test_picker_reads_the_language_without_writing_anything(self):
+        from wallora import picker_launch
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text('{"ui": {"language": "en"}}', encoding="utf-8")
+            with mock.patch.object(paths, "CONFIG_DIR", Path(tmp)), \
+                    mock.patch.object(paths, "config_file", return_value=path):
+                before = path.read_text(encoding="utf-8")
+                self.assertEqual(picker_launch._saved_language(), "en")
+                self.assertEqual(path.read_text(encoding="utf-8"), before)
 
 
 class CoverageTest(unittest.TestCase):
@@ -148,6 +173,26 @@ class LanguageRestartTest(unittest.TestCase):
                 mock.patch.object(picker_launch, "_relaunch_picker") as relaunch:
             self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
         relaunch.assert_not_called()
+
+
+class SetLanguageCommandTest(unittest.TestCase):
+    """The daemon is the only writer of config.json, so the language goes through it."""
+
+    def test_set_language_stores_the_code_in_config_json(self):
+        import threading
+        from wallora.config import Config
+        from wallora.daemon import Daemon
+        from wallora.engine import EngineError
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            daemon = Daemon.__new__(Daemon)
+            daemon.config = Config.load(path)
+            daemon.lock = threading.RLock()
+            self.assertEqual(daemon.set_language("EN"), {"language": "en"})
+            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
+            with self.assertRaises(EngineError):
+                daemon.set_language("fr")
+            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .i18n import normalise_language
 from .options import (
     BOOLEAN_KEYS,
     CHOICES,
@@ -88,6 +89,8 @@ DEFAULTS: dict[str, Any] = {
     "ui": {
         # Picker: auto or gtk (GTK 4 is the only picker).
         "picker": "auto",
+        # Interface language, changed only by the daemon (set-language).
+        "language": "ru",
     },
     "displays": {},
     "wallpapers": {},
@@ -197,6 +200,25 @@ def _migrate(data: dict) -> dict:
     return data
 
 
+def _import_legacy_language(config: "Config") -> None:
+    """Versions before this one kept the language in CONFIG_DIR/language.
+
+    Moved into config.json once, then the file is removed. Only the daemon calls
+    this (through Config.load with create=True), so the picker never writes it.
+    """
+    legacy = config.path.parent / "language"
+    try:
+        code = legacy.read_text(encoding="utf-8").strip()
+    except OSError:
+        return
+    config.data.setdefault("ui", {})["language"] = normalise_language(code)
+    config.save()
+    try:
+        legacy.unlink()
+    except OSError:
+        pass
+
+
 class Config:
     def __init__(self, path: Path | None = None, data: dict | None = None) -> None:
         self.path = Path(path) if path else paths.config_file()
@@ -218,8 +240,11 @@ class Config:
                     target.with_suffix(".broken.json").write_bytes(target.read_bytes())
                 except OSError:
                     pass
+        has_language = isinstance(data.get("ui"), dict) and "language" in data["ui"]
         config = cls(target, data)
         config.normalise()
+        if create and not has_language:
+            _import_legacy_language(config)
         if create and not target.exists():
             config.save()
         return config
@@ -249,6 +274,7 @@ class Config:
         ui["picker"] = str(ui.get("picker") or "auto").lower()
         if ui["picker"] not in PICKER_CHOICES:
             ui["picker"] = "auto"
+        ui["language"] = normalise_language(ui.get("language"))
         wallpapers = self.data.setdefault("wallpapers", {})
         if not isinstance(wallpapers, dict):
             self.data["wallpapers"] = {}

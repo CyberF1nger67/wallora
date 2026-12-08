@@ -390,9 +390,14 @@ class GlobalSettingsWindow:
             self._stack.set_visible_child_name(row.page)  # type: ignore[attr-defined]
 
     def _on_language_selected(self, dropdown, _param) -> None:
-        from .i18n import save_language
+        from .i18n import set_language
+        from .settings_schema import save_language
 
-        code = save_language(self._lang_codes[dropdown.get_selected()])
+        code, error = save_language(self._request, self._lang_codes[dropdown.get_selected()])
+        if error:
+            self._error.set_text(error)
+            return
+        set_language(code)
         if self._on_language_changed is not None:
             self._on_language_changed(code)
 

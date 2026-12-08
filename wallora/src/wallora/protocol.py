@@ -76,6 +76,7 @@ COMMANDS: dict[str, Command] = {c.name: c for c in (
     Command("property", (DISPLAY, Field("key", "str", required=True), Field("value", "text", required=True)),
             method="set_property"),
     Command("set-global", (Field("values", "dict", default={}),), method="set_global_settings"),
+    Command("set-language", (Field("language", "str", required=True),), method="set_language"),
     Command("set-wallpaper-settings", (REF, Field("values", "dict"), Field("reset", "bool", default=False)),
             method="set_wallpaper_settings"),
     Command("rescan", method="rescan"),

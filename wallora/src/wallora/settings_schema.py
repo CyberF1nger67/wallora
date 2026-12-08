@@ -107,6 +107,15 @@ def save_global(read_values: Callable[[], dict[str, Any]],
         return None, str(exc) or tr("Не удалось сохранить")
 
 
+def save_language(request: Callable[..., dict], code: str) -> tuple[str | None, str | None]:
+    """Ask the daemon to store the language; returns (code, None) or (None, message)."""
+    try:
+        result = request("set-language", language=code)
+    except SystemExit as exc:
+        return None, str(exc) or tr("Не удалось сохранить")
+    return (result or {}).get("language", code), None
+
+
 STEAM_PAGE = "steam"
 SETTINGS_NOTE = "Изменения сохраняются сразу для всех обоев"
 STEAM_NOTE = "Ключ сохраняется кнопкой «Сохранить» на этой странице"

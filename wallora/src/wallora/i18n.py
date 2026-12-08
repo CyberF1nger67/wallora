@@ -15,33 +15,6 @@ DEFAULT_LANGUAGE = "ru"
 _language = DEFAULT_LANGUAGE
 
 
-def _language_file():
-    from . import paths
-
-    return paths.CONFIG_DIR / "language"
-
-
-def load_saved_language() -> str:
-    """The language chosen in the settings window; Russian if nothing was saved.
-
-    Kept in its own file, not in config.json: the daemon rewrites config.json
-    from memory, which would silently undo the choice.
-    """
-    try:
-        return normalise_language(_language_file().read_text(encoding="utf-8").strip())
-    except OSError:
-        return DEFAULT_LANGUAGE
-
-
-def save_language(code) -> str:
-    code = normalise_language(code)
-    path = _language_file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(code + "\n", encoding="utf-8")
-    set_language(code)
-    return code
-
-
 def normalise_language(value) -> str:
     code = str(value or DEFAULT_LANGUAGE).strip().lower()
     return code if code in LANGUAGES else DEFAULT_LANGUAGE

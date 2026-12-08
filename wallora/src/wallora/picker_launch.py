@@ -17,7 +17,7 @@ def run_picker(request: Callable[..., dict]) -> int:
     from . import gtk_common
     from . import i18n
 
-    i18n.set_language(i18n.load_saved_language())
+    i18n.set_language(_saved_language())
 
     problem = gtk_common.display_problem() if gtk_common.available() else tr("нет PyGObject (GTK 4)")
     if problem:
@@ -31,6 +31,17 @@ def run_picker(request: Callable[..., dict]) -> int:
     if code == LANGUAGE_RESTART_CODE:
         return _relaunch_picker()
     return code
+
+
+def _saved_language() -> str:
+    """The language the daemon stored in config.json; the picker only reads it."""
+    from .config import Config
+    from .i18n import DEFAULT_LANGUAGE
+
+    try:
+        return Config.load(create=False).data["ui"]["language"]
+    except (OSError, ValueError, KeyError):
+        return DEFAULT_LANGUAGE
 
 
 def picker_command() -> tuple[list[str], dict[str, str] | None]:

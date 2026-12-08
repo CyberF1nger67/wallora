@@ -35,6 +35,17 @@ class SettingsMixin:
             return {"key": key, "value": value, "displays": changed}
 
 
+    def set_language(self, language: str) -> dict:
+        from .i18n import LANGUAGES, normalise_language
+
+        code = str(language or "").strip().lower()
+        if code not in LANGUAGES:
+            raise EngineError(f"Unknown language {language!r}")
+        with self.lock:
+            self.config.data["ui"]["language"] = normalise_language(code)
+            self.config.save()
+            return {"language": self.config.data["ui"]["language"]}
+
     def apply_preset(self, preset: str, display: str | None = None) -> dict:
         if preset not in PRESETS:
             raise EngineError(f"Unknown preset {preset!r}")
