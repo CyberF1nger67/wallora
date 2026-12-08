@@ -5,7 +5,6 @@ so a new string cannot quietly stay in Russian.
 """
 
 import ast
-import os
 import re
 import sys
 import tempfile
