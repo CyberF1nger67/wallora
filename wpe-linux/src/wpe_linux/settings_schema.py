@@ -1,7 +1,6 @@
-"""Разделы и подписи общих настроек: одна таблица для Tk и GTK.
+"""Разделы и подписи общих настроек для окна GTK.
 
-Чистые данные (без tkinter): группы полей, подписи режимов и подсказки. Порядок
-полей и тексты совпадают с Tk-версией; ключи настроек — те же, что у демона
+Чистые данные (без GUI-библиотек): группы полей, подписи режимов и подсказки. Ключи настроек — те же, что у демона
 (set-global / get-global).
 """
 
@@ -25,7 +24,7 @@ LAYOUT: list[tuple[str, list[str]]] = [
     ("Интерактивность", ["interactive", "parallax", "particles"]),
     ("Паузы", ["pause_on_fullscreen", "pause_on_window", "fullscreen_action", "fullscreen_pause_only_active"]),
     ("Экономия ресурсов", ["battery_action", "battery_fps", "pause_on_lock", "pause_on_idle", "low_priority"]),
-    ("Система", ["backend", "desktop_icons", "kde_icons", "fullscreen_check"]),
+    ("Система", ["backend", "desktop_icons", "fullscreen_check"]),  # kde_icons: экспериментально, см. CLI/конфиг
 ]
 
 
@@ -77,9 +76,6 @@ def detect_mode(current: dict[str, Any]) -> str:
         if all(current.get(key) == value for key, value in values.items()):
             return name
     return "custom"
-
-
-MODE_CODES: list[str] = [code for code, _label in MODE_LABELS]
 
 
 def mode_changes(mode: str) -> tuple[str, dict[str, Any]]:

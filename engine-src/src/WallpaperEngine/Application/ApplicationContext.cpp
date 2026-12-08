@@ -3,8 +3,6 @@
 #include "Steam/FileSystem/FileSystem.h"
 #include "WallpaperEngine/Data/JSON.h"
 #include "WallpaperEngine/Logging/Log.h"
-#include "WallpaperEngine/Render/FBOProvider.h"
-#include "WallpaperEngine/Render/TextureQuality.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -245,25 +243,6 @@ const ApplicationContext::PlaylistDefinition& ApplicationContext::getPlaylistFro
 }
 
 ApplicationContext::ApplicationContext (int argc, char* argv[]) : m_argc (argc), m_argv (argv) { }
-
-namespace {
-float parseRenderScale (const std::string& value, const char* source) {
-    float scale = 0.0f;
-    try {
-	scale = std::stof (value);
-    } catch (const std::invalid_argument&) {
-	sLog.exception (source, " must be a number between 0.25 and 1.0, got '", value, "'");
-    } catch (const std::out_of_range&) {
-	sLog.exception (source, " is out of range, got '", value, "'");
-    }
-
-    if (scale < 0.25f || scale > 1.0f) {
-	sLog.exception (source, " must be between 0.25 and 1.0, got ", value);
-    }
-
-    return scale;
-}
-}
 
 void ApplicationContext::loadSettingsFromArgv () {
     std::string lastScreen;
@@ -519,26 +498,6 @@ void ApplicationContext::loadSettingsFromArgv () {
 	.choices ("auto", "nvdec-copy", "no")
 	.store_into (this->settings.render.hwdec);
 
-    performanceGroup.add_argument ("--texture-quality")
-	.help ("Texture resolution kept on the GPU: full, half (1/2) or quarter (1/4). Default: full")
-	.choices ("full", "half", "quarter")
-	.store_into (this->settings.render.textureQuality);
-
-    performanceGroup.add_argument ("--texture-filter")
-	.help ("Texture filtering: default (original), linear (no anisotropic filtering) or nearest (sharp pixels). "
-	       "Default: default")
-	.choices ("default", "linear", "nearest")
-	.store_into (this->settings.render.textureFilter);
-
-    performanceGroup.add_argument ("--render-scale")
-	.help (
-	    "Renders offscreen buffers at this fraction of the output resolution (0.25-1.0), then stretches them to "
-	    "the output. Lowers VRAM use at the cost of sharpness. Default: 1.0 (env: WPE_RENDER_SCALE)"
-	)
-	.action ([this] (const std::string& value) -> void {
-	    this->settings.render.renderScale = parseRenderScale (value, "--render-scale");
-	});
-
     performanceGroup.add_argument ("--no-fullscreen-pause")
 	.help ("Prevents the background pausing when an app is fullscreen")
 	.flag ()
@@ -702,19 +661,7 @@ void ApplicationContext::loadSettingsFromArgv () {
     );
 
     try {
-	if (const char* envScale = std::getenv ("WPE_RENDER_SCALE"); envScale != nullptr && *envScale != '\0') {
-	    this->settings.render.renderScale = parseRenderScale (envScale, "WPE_RENDER_SCALE");
-	}
-
 	program.parse_known_args (this->m_argc, this->m_argv);
-
-	WallpaperEngine::Render::renderScaleFactor () = this->settings.render.renderScale;
-	WallpaperEngine::Render::textureSkipMips () = this->settings.render.textureQuality == "half" ? 1
-	    : this->settings.render.textureQuality == "quarter" ? 2 : 0;
-	WallpaperEngine::Render::textureFilterMode () = this->settings.render.textureFilter == "linear"
-	    ? WallpaperEngine::Render::TextureFilterMode::Linear
-	    : this->settings.render.textureFilter == "nearest" ? WallpaperEngine::Render::TextureFilterMode::Nearest
-	    : WallpaperEngine::Render::TextureFilterMode::Default;
 
 	if (this->settings.general.defaultBackground.empty ()) {
 	    throw std::runtime_error ("At least one background ID must be specified");

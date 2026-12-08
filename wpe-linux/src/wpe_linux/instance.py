@@ -2,8 +2,7 @@
 
 Two daemons running at once fight over the same wallpapers: each one sweeps
 the renderers it does not own, so they keep killing each other's processes.
-systemd, the XDG autostart entry and ``ensure_daemon`` can all start the
-daemon at the same moment, which is why this uses a real lock instead of the
+systemd and ``ensure_daemon`` can both start the daemon at the same moment, which is why this uses a real lock instead of the
 socket probe alone.
 """
 

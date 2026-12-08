@@ -6,7 +6,7 @@ from unittest import mock
 
 from wpe_linux.cli import parse_setting_value
 from wpe_linux.config import Config, coerce_wallpaper_value
-from wpe_linux.daemon import Daemon  # noqa: F401
+from wpe_linux.daemon import Daemon
 from wpe_linux.fullscreen import WindowWatcher
 
 
@@ -41,12 +41,10 @@ class QueryTests(unittest.TestCase):
         return daemon
 
     def test_exit_zero_means_fullscreen(self):
-        daemon = self._daemon()
         self.assertTrue(WindowWatcher.query_fullscreen("/bin/true", "DP-1"))
         self.assertFalse(WindowWatcher.query_fullscreen("/bin/false", "DP-1"))
 
     def test_display_name_is_passed_in_environment(self):
-        daemon = self._daemon()
         with mock.patch("wpe_linux.fullscreen.subprocess.run") as run:
             run.return_value = SimpleNamespace(returncode=1)
             WindowWatcher.query_fullscreen("detect --flag", "HDMI-1")
@@ -55,7 +53,6 @@ class QueryTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0], ["detect", "--flag"])
 
     def test_missing_command_is_not_fullscreen(self):
-        daemon = self._daemon()
         self.assertFalse(WindowWatcher.query_fullscreen("/nonexistent/binary", "DP-1"))
         self.assertFalse(WindowWatcher.query_fullscreen("", "DP-1"))
 

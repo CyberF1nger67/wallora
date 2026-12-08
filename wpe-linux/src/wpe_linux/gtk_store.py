@@ -1,7 +1,7 @@
 """Магазин Workshop на GTK 4: фильтры слева, сетка карточек, пагинация.
 
-Порт StoreView из picker.py. Запросы к Steam и загрузка миниатюр идут в фоне
-(run_background), результат попадает в интерфейс через GLib.idle_add. Чипы
+Магазин Workshop. Запросы к Steam и загрузка миниатюр идут в фоне
+(run_background_checked), результат попадает в интерфейс через GLib.idle_add. Чипы
 фильтров получают одинаковую ширину внутри группы, высоту CONTROL_H.
 """
 
@@ -28,6 +28,7 @@ from .gtk_common import (
     make_button,
     muted_label,
     run_background,
+    run_background_checked,
 )
 
 PAGE_SIZE = 24
@@ -329,21 +330,24 @@ class StoreView:
             items = store.fetch_page(key, search, sort, page, **filters)
             return items, store.installed_item_ids()
 
-        def done(result, error) -> None:
+        def done(result) -> None:
             if request_id != self._request_id:
                 return  # ответ на устаревший запрос
             self._busy = False
-            if error is not None:
-                self.status.set_text(error)
-                self._update_pager(0)
-                return
             items, installed = result
             self._installed = installed
             self._render(items)
             self.status.set_text(f"Найдено: {len(items)} на этой странице")
             self._update_pager(len(items))
 
-        run_background(work, done)
+        def failed(error: str) -> None:
+            if request_id != self._request_id:
+                return
+            self._busy = False
+            self.status.set_text(error)
+            self._update_pager(0)
+
+        run_background_checked(work, done, failed)
 
     def _update_pager(self, count: int) -> None:
         self.next_button.set_sensitive(count >= PAGE_SIZE)
@@ -458,10 +462,7 @@ class StoreView:
     def _download(self, item_id: str) -> None:
         from .workshop import open_workshop_item
 
-        def done(result, error) -> None:
-            if error is not None:
-                self._on_status(error)
-                return
+        def done(result) -> None:
             ok, message = result
             self._on_status(message)
             card = self._cards.get(item_id)
@@ -472,7 +473,7 @@ class StoreView:
                     card.refresh()
                 self._start_checker()
 
-        run_background(lambda: open_workshop_item(item_id), done)
+        run_background_checked(lambda: open_workshop_item(item_id), done, self._on_status)
 
     def _start_checker(self) -> None:
         if self._checker_id:

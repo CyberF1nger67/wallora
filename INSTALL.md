@@ -16,7 +16,6 @@
 |---|---|
 | `engine` | сборка движка `linux-wallpaperengine` из `engine-src` (нужен для показа обоев; CEF ~1 ГБ, 10–30 минут; пакеты для сборки — только Fedora) |
 | `gtk` | окно выбора на GTK 4 (основное, нативно на Wayland): `gtk4`, `python3-gobject` / `gir1.2-gtk-4.0`, `python3-gi` |
-| `tk` | запасное окно на Tk: `python3-tkinter`, `python3-pillow` / `python3-tk`, `python3-pil` |
 
 В меню номера через пробел переключают пункт, Enter — продолжить, `a` — все, `n` — ничего.
 
@@ -25,7 +24,7 @@
     ./install.sh --yes                       # значения по умолчанию
     ./install.sh --components all            # всё
     ./install.sh --components gtk            # только окно GTK 4 (движок, если уже есть, не трогается)
-    ./install.sh --components gtk,tk,engine  # несколько компонентов
+    ./install.sh --components gtk,engine     # несколько компонентов
     ./install.sh --components none           # только обёртка
 
 Проверить выбор, ничего не ставя: `./install.sh --components gtk --dry-run`.
@@ -37,8 +36,13 @@
 ---
 
 Внутри:
-- engine-src/   исходники linux-wallpaperengine (коммит a0ddce5, сабмодули уже внутри, правка render_scale уже применена)
+- engine-src/   исходники linux-wallpaperengine (коммит a0ddce5, сабмодули уже внутри; правка render_scale накладывается из patches/ при установке)
 - wpe-linux/    обёртка с ключом render_scale (патч уже применён)
+
+## Какой установщик запускать
+
+- `./install.sh` в корне проекта — основной. Ставит системные пакеты, применяет патчи из `patches/`, собирает движок, выбирает окна и затем сам вызывает этап обёртки.
+- `wpe-linux/scripts/install.sh` — внутренний этап обёртки и службы systemd. Вызывается из `./install.sh`. Напрямую нужен только для переустановки службы или обёртки, например `./wpe-linux/scripts/install.sh --skip-engine`.
 
 ## 1. Системные пакеты (Fedora)
 
@@ -58,7 +62,9 @@
 
 Нужен интернет: CMake при первом запуске скачает CEF (около 1 ГБ).
 
-    cd wpe-render-scale/engine-src
+    cd wpe-render-scale
+    ./patches/apply.sh
+    cd engine-src
     cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     cmake --build build -j$(nproc)
 
@@ -114,4 +120,26 @@
 
 Зависимости: Fedora — `sudo dnf install gtk4 python3-gobject`; Debian/Ubuntu — `sudo apt install gir1.2-gtk-4.0 python3-gi`.
 
-Если GTK или PyGObject нет, либо нет графического дисплея, пикер откроется на Tk (нужен `python3-tkinter`). Принудительно Tk: `WPE_PICKER=tk wpe-linux picker`. Запуск GTK-версии: `wpe-linux picker`.
+Окно выбора — только GTK 4. Если PyGObject или дисплей недоступны, `wpe-linux picker` выводит причину и завершается с ошибкой. Старое значение `ui.picker = "tk"` в конфиге игнорируется и заменяется на `auto`.
+
+## Тесты
+
+`wpe-linux/scripts/test.sh` запускает каждый модуль тестов в отдельном процессе с жёстким таймаутом (`timeout -s KILL`), чтобы зависший тест не блокировал прогон.
+
+- `wpe-linux/scripts/test.sh` — быстрые тесты, без GTK и дисплея.
+- `wpe-linux/scripts/test.sh gui` — GUI-тесты GTK 4 под `xvfb-run` (нужны `gir1.2-gtk-4.0`, `python3-gi`, `xvfb`). Без `xvfb-run` они пропускаются с сообщением.
+- `wpe-linux/scripts/test.sh all` — всё вместе.
+
+## Исходники движка
+
+`engine-src/` вендорен: сборка работает офлайн. Базовый коммит upstream и порядок обновления записаны в `engine-src/VENDORED.md`. Папка занимает несколько десятков мегабайт в git; `git gc` уменьшает `.git`, но сами исходники остаются.
+
+## Чек-лист ручной проверки (Fedora, dnf)
+
+Автоматический CI проверяет только выбор пакетов в `--dry-run`. Перед релизом на чистой Fedora пройдите:
+
+1. `./install.sh --yes --components all` без ошибок, пакеты ставятся через dnf.
+2. `wpe-linux status` показывает демон и движок.
+3. `wpe-linux picker` открывает окно GTK 4 на Wayland.
+4. Применить обои из библиотеки, перезагрузить систему: обои восстанавливаются через systemd.
+5. `./install.sh --components none` не трогает движок и окна.

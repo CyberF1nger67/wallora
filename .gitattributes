@@ -1,0 +1,3 @@
+# Исходники движка вендорены из upstream (см. engine-src/VENDORED.md). Не считать их кодом проекта.
+engine-src/** linguist-vendored
+engine-src/** -diff

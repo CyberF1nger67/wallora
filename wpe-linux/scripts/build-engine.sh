@@ -22,7 +22,15 @@ UPSTREAM="https://github.com/Almamu/linux-wallpaperengine.git"
 DEFAULT_REF="${WPE_ENGINE_REF:-a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe}"
 FEDORA_VERSION="${WPE_FEDORA_VERSION:-$(rpm -E %fedora 2>/dev/null || echo 45)}"
 IMAGE="${WPE_BUILD_IMAGE:-wpe-linux-build:${FEDORA_VERSION}}"
-SOURCE="${WPE_ENGINE_SRC:-$ROOT/vendor/linux-wallpaperengine}"
+# The renderer source is the engine-src folder next to the wpe-linux folder
+# (the layout of the full project).  Fall back to the vendor/ location used
+# by a standalone checkout.
+if [[ -d "$ROOT/../engine-src/src" ]]; then
+    DEFAULT_SOURCE="$ROOT/../engine-src"
+else
+    DEFAULT_SOURCE="$ROOT/vendor/linux-wallpaperengine"
+fi
+SOURCE="${WPE_ENGINE_SRC:-$DEFAULT_SOURCE}"
 PREFIX="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
 REF="$DEFAULT_REF"
 MODE="container"

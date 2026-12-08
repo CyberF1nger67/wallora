@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Быстрые тесты и линт без GTK и дисплея.
+  fast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyflakes
+      - run: python -m pyflakes wpe-linux/src wpe-linux/tests
+      - run: bash -n install.sh && bash -n wpe-linux/scripts/install.sh && bash -n wpe-linux/scripts/lib/packages.sh
+      # Патч должен накладываться на чистый engine-src, а повторный запуск - пропускаться.
+      # Работаем на копии, чтобы не менять рабочее дерево.
+      - name: Патч render_scale накладывается на чистый engine-src
+        run: |
+          cp -a . /tmp/apply-check
+          cd /tmp/apply-check
+          ./patches/apply.sh
+          ./patches/apply.sh | tee /tmp/second-run.log
+          grep -q 'уже применён' /tmp/second-run.log
+      - run: wpe-linux/scripts/test.sh fast
+
+  # GUI-тесты GTK 4 под Xvfb.
+  gui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gir1.2-gtk-4.0 python3-gi xvfb
+      - run: wpe-linux/scripts/test.sh gui
+
+  # Путь dnf (Fedora) в контейнере: проверка выбора пакетов в --dry-run.
+  fedora-dnf-plan:
+    runs-on: ubuntu-24.04
+    container: fedora:40
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y install python3 bash git
+      - run: WPE_PKG_FAMILY=dnf python3 -m unittest discover -s wpe-linux/tests -p test_install_selection.py -t wpe-linux

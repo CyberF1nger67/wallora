@@ -1,7 +1,7 @@
 """Общее для окон GTK 4: импорт GTK, тема (CSS), размеры и фоновые задачи.
 
-GTK необязателен: если нет PyGObject или GTK 4, `available()` вернёт False и
-picker останется на Tk. Все окна GTK импортируют отсюда одни и те же константы,
+GTK обязателен для окна выбора: если нет PyGObject или GTK 4, `available()` вернёт False
+и `wpe-linux picker` сообщит об этом. Все окна GTK импортируют отсюда одни и те же константы,
 чтобы карточки, превью и диалоги совпадали по размерам.
 """
 
@@ -13,8 +13,9 @@ from concurrent.futures import Executor, ThreadPoolExecutor
 from typing import Any, Callable
 
 from . import theme
+from .pickerlogic import cover_geometry
 
-try:  # GTK нужен только для окна GTK; без него picker работает на Tk.
+try:  # GTK нужен для окна выбора; без него picker сообщит об ошибке.
     import gi
 
     gi.require_version("Gtk", "4.0")
@@ -27,7 +28,7 @@ except (ImportError, ValueError) as exc:  # нет PyGObject или GTK 4
     Gdk = Gio = GdkPixbuf = GLib = Gtk = Pango = None  # type: ignore[assignment]
     GTK_ERROR = str(exc)
 
-# Размеры карточек и превью. Совпадают с Tk-версией (picker.py).
+# Размеры карточек и превью.
 CARD_W = 238
 THUMB_H = 134
 PREVIEW_W = 286
@@ -52,7 +53,7 @@ def display_problem() -> str | None:
 
 
 def css_text() -> str:
-    """Тема: те же цвета и размеры, что у Tk-версии (см. theme.py)."""
+    """Тема: цвета и размеры из theme.py."""
     t = theme
     h = t.CONTROL_H
     # В GTK min-height задаёт только внутреннюю область: рамка (по 1px сверху и
@@ -167,12 +168,8 @@ def cover_pixbuf(path: str, size: tuple[int, int]):
     target_w, target_h = size
     source = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, target_w * 2, target_h * 2, True)
     src_w, src_h = source.get_width(), source.get_height()
-    scale = max(target_w / src_w, target_h / src_h)
-    scaled_w = max(target_w, round(src_w * scale))
-    scaled_h = max(target_h, round(src_h * scale))
+    scaled_w, scaled_h, left, top = cover_geometry(src_w, src_h, target_w, target_h)
     scaled = source.scale_simple(scaled_w, scaled_h, GdkPixbuf.InterpType.BILINEAR)
-    left = (scaled_w - target_w) // 2
-    top = (scaled_h - target_h) // 2
     return scaled.new_subpixbuf(left, top, target_w, target_h)
 
 
@@ -198,6 +195,22 @@ def run_background(work: Callable[[], Any], done: Callable[[Any, str | None], No
         executor.submit(run)
     else:
         threading.Thread(target=run, daemon=True).start()
+
+
+def run_background_checked(work: Callable[[], Any], on_result: Callable[[Any], None],
+                           on_error: Callable[[str], None], executor: Executor | None = None) -> None:
+    """run_background с общей обработкой ошибки: on_error(текст) или on_result(результат).
+
+    Заменяет повторяющееся «if error is not None: показать ошибку и выйти».
+    """
+
+    def done(result: Any, error: str | None) -> None:
+        if error is not None:
+            on_error(error)
+        else:
+            on_result(result)
+
+    run_background(work, done, executor=executor)
 
 
 def _call_once(done: Callable[..., None], result: Any, error: str | None) -> bool:
@@ -232,7 +245,7 @@ def measure_natural(widget) -> int:
 def equal_controls(widgets: list, limit: int | None = None) -> int:
     """Одинаковая ширина и высота CONTROL_H для группы контролов (чипы, кнопки).
 
-    Ширина — по самому широкому из них (как chip_width в Tk), но не больше limit.
+    Ширина — по самому широкому из них (как chip_width), но не больше limit.
     Возвращает итоговую ширину.
     """
     if not widgets:

@@ -128,7 +128,13 @@ BOOLEAN_KEYS = frozenset(o.name for o in OPTIONS.values() if o.kind == "bool") |
 CHOICES: dict[str, set[str]] = {o.name: set(o.choices) for o in OPTIONS.values() if o.kind == "choice"}
 
 
-def to_bool(value: Any) -> bool:
+def to_bool(value: Any, default: bool = False) -> bool:
+    """Значение настройки как bool. None → default; строки "1/true/yes/on" → True.
+
+    Единственная функция такого рода: её используют и реестр, и движок.
+    """
+    if value is None:
+        return default
     if isinstance(value, str):
         return value.strip().lower() in {"1", "true", "yes", "on"}
     return bool(value)

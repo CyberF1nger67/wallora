@@ -5,7 +5,6 @@
 # Обёртка wpe-linux ставится всегда. Остальное выбирается из списка:
 #   * движок linux-wallpaperengine (сборка из engine-src; нужен для показа обоев);
 #   * окно выбора на GTK 4 (основное, нативно на Wayland);
-#   * окно выбора на Tk (запасное, если GTK недоступен; ставит Pillow для превью).
 # Для выбранного ставятся системные пакеты (dnf на Fedora, apt на Debian/Ubuntu).
 #
 # Патчи из patches/ применяются автоматически (уже применённые пропускаются).
@@ -15,23 +14,24 @@
 #   ./install.sh --yes                    # без вопросов: значения по умолчанию
 #   ./install.sh --components all         # всё сразу, без вопросов
 #   ./install.sh --components gtk         # только обёртка и окно GTK 4
-#   ./install.sh --components gtk,tk,engine
+#   ./install.sh --components gtk,engine
 #   ./install.sh --render-scale 0.75      # плюс render_scale в конфиге
 #   ./install.sh --skip-build             # движок не трогать
 #   ./install.sh --rebuild                # пересобрать движок принудительно
 #   ./install.sh --no-deps                # не ставить системные пакеты
 #   ./install.sh --start                  # запустить демон после установки
-#   ./install.sh --components gtk,tk --picker tk   # открывать окно Tk по умолчанию
 #   ./install.sh --jobs 8                 # потоки сборки
 #   ./install.sh --dry-run                # показать действия, ничего не менять
 #
-# Компоненты для --components: engine, gtk, tk (через запятую), или all, или none
-# (none — только обёртка). Значения по умолчанию: движок, если его ещё нет; оба окна.
+# Компоненты для --components: engine, gtk (через запятую), или all, или none
+# (none — только обёртка). Значения по умолчанию: движок, если его ещё нет; окно GTK 4.
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE_SRC="$ROOT/engine-src"
+# shared package lists and helpers (also used by wpe-linux/scripts/install.sh)
+source "$ROOT/wpe-linux/scripts/lib/packages.sh"
 WRAPPER="$ROOT/wpe-linux"
 ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
 CONFIG_FILE="${WPE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/wpe-linux/config.json}"
@@ -44,7 +44,6 @@ START=0
 ASSUME_YES=0
 DRY_RUN=0
 COMPONENTS_ARG=""
-PICKER_DEFAULT=""  # gtk или tk: какое окно открывать, если выбраны оба
 JOBS="$(nproc 2>/dev/null || echo 4)"
 
 # --- Оформление вывода ------------------------------------------------------
@@ -94,7 +93,6 @@ while [[ $# -gt 0 ]]; do
         --rebuild) FORCE_REBUILD=1 ;;
         --no-deps) DO_DEPS=0 ;;
         --start) START=1 ;;
-        --picker) [[ $# -ge 2 ]] || die "--picker нужен аргумент (gtk или tk)"; PICKER_DEFAULT="$2"; shift ;;
         --jobs|-j) [[ $# -ge 2 ]] || die "--jobs нужен аргумент"; JOBS="$2"; shift ;;
         --help|-h) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "Неизвестный параметр: $1" ;;
@@ -124,51 +122,30 @@ run() {
 SUDO=""
 [[ "$(id -u)" != "0" ]] && SUDO="sudo"
 
-if [[ -n "${WPE_PKG_FAMILY:-}" ]]; then
-    PKG_FAMILY="$WPE_PKG_FAMILY"  # для проверки: dnf, apt или none
-elif [[ -f /etc/fedora-release ]]; then
-    PKG_FAMILY="dnf"
-elif command -v apt-get >/dev/null 2>&1; then
-    PKG_FAMILY="apt"
-else
-    PKG_FAMILY="none"
-fi
+PKG_FAMILY="$(pkg_family)"  # dnf, apt или none (WPE_PKG_FAMILY для проверок)
 
 # ---------------------------------------------------------------------------
 # Пакеты по компонентам
 
-ENGINE_BUILD_PACKAGES=(
-    alsa-lib-devel cmake dbus-devel ffmpeg-free-devel fftw-devel freeglut-devel
-    freetype-devel gcc gcc-c++ git glew-devel glfw-devel glm-devel gmp-devel gtk3
-    libX11-devel libXcursor-devel libXext-devel libXi-devel libXinerama-devel
-    libXrandr-devel libXScrnSaver-devel libXxf86vm-devel libdrm-devel lz4-devel make
-    mesa-libEGL-devel mesa-libGL-devel mesa-libgbm-devel nspr nss pkgconf-pkg-config
-    pulseaudio-libs-devel SDL2-devel wayland-devel wayland-protocols-devel which
-    zlib-ng-compat-devel
-)
-
 # Пакеты окон выбора по семейству дистрибутива.
 declare -A PICKER_DNF=(
     [gtk]="gtk4 python3-gobject"
-    [tk]="python3-tkinter python3-pillow"
 )
 declare -A PICKER_APT=(
     [gtk]="gir1.2-gtk-4.0 python3-gi"
-    [tk]="python3-tk python3-pil"
 )
 
 # ---------------------------------------------------------------------------
 # Выбор компонентов
 
 # Порядок и подписи пунктов меню. Обёртка — всегда, поэтому в списке её нет.
-MENU_KEYS=(engine gtk tk)
+MENU_KEYS=(engine gtk)
 declare -A CHOSEN=()
 
 short_of() {
     case "$1" in
         engine) echo "движок linux-wallpaperengine" ;;
         gtk) echo "окно выбора на GTK 4" ;;
-        tk) echo "окно выбора на Tk (запасное)" ;;
     esac
 }
 
@@ -176,7 +153,6 @@ label_of() {
     case "$1" in
         engine) echo "Движок linux-wallpaperengine — сборка из engine-src (CEF ~1 ГБ, 10–30 минут). Без него обои не показываются." ;;
         gtk) echo "Окно выбора на GTK 4 — основное, нативно на Wayland (gtk4, python3-gobject)" ;;
-        tk) echo "Окно выбора на Tk — запасное, если GTK недоступен (python3-tkinter, python3-pillow)" ;;
     esac
 }
 
@@ -188,7 +164,6 @@ default_engine() {
 set_defaults() {
     CHOSEN[engine]="$(default_engine)"
     CHOSEN[gtk]=1
-    CHOSEN[tk]=1
 }
 
 # --components: список из engine, gtk, tk; либо all, none.
@@ -200,10 +175,9 @@ apply_components_arg() {
         case "$item" in
             all) for key in "${MENU_KEYS[@]}"; do CHOSEN[$key]=1; done ;;
             none) ;;
-            engine|gtk|tk) CHOSEN[$item]=1 ;;
+            engine|gtk) CHOSEN[$item]=1 ;;
             picker-gtk) CHOSEN[gtk]=1 ;;
-            picker-tk) CHOSEN[tk]=1 ;;
-            *) die "Неизвестный компонент: $item (нужны engine, gtk, tk, all, none)" ;;
+            *) die "Неизвестный компонент: $item (нужны engine, gtk, all, none)" ;;
         esac
     done
 }
@@ -256,7 +230,7 @@ summary() {
     if [[ "${CHOSEN[engine]}" == "0" ]] && ! engine_installed; then
         warn "Движок не выбран и не установлен: обои показываться не будут. Выберите его позже: ./install.sh --components engine"
     fi
-    if [[ "${CHOSEN[gtk]}" == "0" && "${CHOSEN[tk]}" == "0" ]]; then
+    if [[ "${CHOSEN[gtk]}" == "0" ]]; then
         warn "Ни одно окно выбора не выбрано: пикер не откроется (команды apply, status и т. д. работают)."
     fi
 }
@@ -273,32 +247,9 @@ else
     interactive_select
 fi
 
-# Окно выбора по умолчанию: если выбраны оба, спрашиваем (или берём --picker).
-# Это значение записывается в конфиг и решает, что откроет `wpe-linux picker`.
-if [[ -n "$PICKER_DEFAULT" && "$PICKER_DEFAULT" != "gtk" && "$PICKER_DEFAULT" != "tk" ]]; then
-    die "--picker должен быть gtk или tk"
-fi
-if [[ "${CHOSEN[gtk]}" == "1" && "${CHOSEN[tk]}" == "1" && -z "$PICKER_DEFAULT" ]]; then
-    if [[ "$ASSUME_YES" == "0" && -t 0 && -z "$COMPONENTS_ARG" ]]; then
-        echo
-        echo "Выбраны оба окна. Какое открывать по умолчанию?"
-        echo "  1) GTK 4 (рекомендуется)"
-        echo "  2) Tk"
-        read -r -p "> [1] " pick || pick="1"
-        case "${pick:-1}" in 2) PICKER_DEFAULT="tk" ;; *) PICKER_DEFAULT="gtk" ;; esac
-    else
-        PICKER_DEFAULT="gtk"
-    fi
-elif [[ -z "$PICKER_DEFAULT" ]]; then
-    if [[ "${CHOSEN[gtk]}" == "1" ]]; then PICKER_DEFAULT="gtk"; fi
-    if [[ "${CHOSEN[tk]}" == "1" ]]; then PICKER_DEFAULT="tk"; fi
-fi
-if [[ "${CHOSEN[gtk]}" == "1" && "${CHOSEN[tk]}" == "0" && "$PICKER_DEFAULT" == "tk" ]]; then
-    die "--picker tk, но окно Tk не выбрано"
-fi
-if [[ "${CHOSEN[tk]}" == "1" && "${CHOSEN[gtk]}" == "0" && "$PICKER_DEFAULT" == "gtk" ]]; then
-    die "--picker gtk, но окно GTK 4 не выбрано"
-fi
+# Окно выбора по умолчанию: единственное окно — GTK 4. Записывается в конфиг (ui.picker).
+PICKER_DEFAULT=""
+if [[ "${CHOSEN[gtk]}" == "1" ]]; then PICKER_DEFAULT="gtk"; fi
 
 summary
 echo
@@ -350,7 +301,7 @@ if [[ "$PKG_FAMILY" == "apt" && "$DO_DEPS" == "1" && "$DRY_RUN" == "0" ]]; then
 fi
 
 PICKER_PACKAGES=()
-for key in gtk tk; do
+for key in gtk; do
     [[ "${CHOSEN[$key]}" == "1" ]] || continue
     case "$PKG_FAMILY" in
         dnf) read -r -a pkgs <<< "${PICKER_DNF[$key]}" ;;
@@ -367,8 +318,7 @@ if [[ "$BUILD_ENGINE" == "1" && "$DO_DEPS" == "1" ]]; then
     if [[ "$PKG_FAMILY" == "dnf" ]]; then
         install_packages dnf "${ENGINE_BUILD_PACKAGES[@]}"
         say "Подключаю RPM Fusion и ставлю mpv/libavcodec"
-        run $SUDO dnf -y install "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora 2>/dev/null || echo 40).noarch.rpm" || true
-        run $SUDO dnf -y install --allowerasing --setopt=install_weak_deps=False libavcodec-freeworld mpv mpv-devel
+        dnf_install_rpmfusion_codecs
     else
         warn "Пакеты для сборки движка автоматически ставятся только на Fedora. Нужны пакеты из INSTALL.md (раздел 1)."
     fi
@@ -508,8 +458,7 @@ kv "конфиг:      " "$CONFIG_FILE"
 kv "render_scale:" "${RENDER_SCALE:-не менялся}"
 windows=""
 [[ "${CHOSEN[gtk]}" == "1" ]] && windows="GTK 4"
-[[ "${CHOSEN[tk]}" == "1" ]] && windows="${windows:+$windows + }Tk"
 kv "окна:        " "$windows"
-kv "по умолчанию:" "${PICKER_DEFAULT:-не выбрано}  (сменить: ui.picker в конфиге или WPE_PICKER=gtk|tk)"
+kv "по умолчанию:" "${PICKER_DEFAULT:-не выбрано}  (сменить: ui.picker в конфиге или WPE_PICKER=gtk)"
 kv "лог демона:  " "~/.local/state/wpe-linux/logs/daemon.log"
 echo

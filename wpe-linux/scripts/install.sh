@@ -2,6 +2,10 @@
 #
 # Install Wallpaper Engine for Linux (Steam Edition) for the current user.
 #
+# Этап обёртки и службы. Основная точка входа — ./install.sh в корне проекта:
+# он ставит пакеты, применяет патчи, собирает движок и затем вызывает этот скрипт.
+# Запускать этот файл напрямую нужно только для переустановки службы или обёртки.
+#
 # It does NOT copy or re-download wallpapers.  It installs:
 #   * the linux-wallpaperengine renderer under ~/.local/opt/wpe-linux/engine
 #   * the wpe-linux / wpe-linux commands under ~/.local/bin
@@ -68,6 +72,8 @@ warn() { printf '  %s%s warning:%s %s\n' "$C_YELLOW" "$S_WARN" "$C_RESET" "$*" >
 die()  { printf '\n  %s%s error:%s %s\n' "$C_RED" "$S_FAIL" "$C_RESET" "$*" >&2; exit 1; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+# shared package lists and helpers (also used by the root install.sh)
+source "$(dirname "${BASH_SOURCE[0]}")/lib/packages.sh"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
     die "This application only runs on Linux."
@@ -95,8 +101,6 @@ fi
 
 RUNTIME_PACKAGES=(
     python3
-    python3-tkinter
-    python3-pillow
     python3-gobject
     python3-dbus
     wayland-utils
@@ -133,49 +137,10 @@ RUNTIME_PACKAGES=(
     freeglut
 )
 
-BUILD_PACKAGES=(
-    gcc
-    gcc-c++
-    cmake
-    git
-    make
-    pkgconf-pkg-config
-    alsa-lib-devel
-    dbus-devel
-    ffmpeg-free-devel
-    fftw-devel
-    freeglut-devel
-    freetype-devel
-    glew-devel
-    glfw-devel
-    glm-devel
-    gmp-devel
-    gtk3
-    libX11-devel
-    libXcursor-devel
-    libXext-devel
-    libXi-devel
-    libXinerama-devel
-    libXrandr-devel
-    libXScrnSaver-devel
-    libXxf86vm-devel
-    libdrm-devel
-    lz4-devel
-    mesa-libEGL-devel
-    mesa-libGL-devel
-    mesa-libgbm-devel
-    nspr
-    nss
-    pulseaudio-libs-devel
-    SDL2-devel
-    wayland-devel
-    wayland-protocols-devel
-    zlib-ng-compat-devel
-)
 
 # Пакеты окна выбора ставит установщик в корне (он спрашивает, какие окна нужны).
 if [[ "$NO_PICKER_DEPS" == "1" ]]; then
-    PICKER_PACKAGES=(python3-tkinter python3-pillow python3-gobject)
+    PICKER_PACKAGES=(python3-gobject)
     _filtered=()
     for _pkg in "${RUNTIME_PACKAGES[@]}"; do
         _keep=1
@@ -186,7 +151,6 @@ if [[ "$NO_PICKER_DEPS" == "1" ]]; then
 fi
 
 if [[ -f /etc/fedora-release ]]; then
-    RPMFUSION_URL="https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
     if [[ "$DO_DEPS" == "1" ]]; then
         SUDO=""
         [[ "$(id -u)" != "0" ]] && SUDO="sudo"
@@ -194,11 +158,9 @@ if [[ -f /etc/fedora-release ]]; then
         $SUDO dnf -y install --setopt=install_weak_deps=False "${RUNTIME_PACKAGES[@]}"
         if [[ "$SKIP_ENGINE" != "1" ]]; then
             say "Installing build packages"
-            $SUDO dnf -y install --setopt=install_weak_deps=False "${BUILD_PACKAGES[@]}"
-            $SUDO dnf -y install "$RPMFUSION_URL"
-            # Full H.264/HEVC decoding for video wallpapers and mpv headers.
-            $SUDO dnf -y install --allowerasing --setopt=install_weak_deps=False \
-                libavcodec-freeworld mpv mpv-devel
+            $SUDO dnf -y install --setopt=install_weak_deps=False "${ENGINE_BUILD_PACKAGES[@]}"
+            # RPM Fusion: full H.264/HEVC decoding for video wallpapers and mpv headers.
+            dnf_install_rpmfusion_codecs
         fi
     else
         cat <<EOF
@@ -210,7 +172,7 @@ On Fedora run:
 
 For a source build also run:
 
-  sudo dnf install ${BUILD_PACKAGES[*]}
+  sudo dnf install ${ENGINE_BUILD_PACKAGES[*]}
   sudo dnf install $RPMFUSION_URL
   sudo dnf install --allowerasing libavcodec-freeworld mpv mpv-devel
 
@@ -249,7 +211,7 @@ say "Renderer: $ENGINE_BIN"
 # python package and launchers
 
 # Переустановка останавливает всё, что связано с wpe-linux: демон, рендереры,
-# вспомогательный помощник и открытые окна выбора (GTK и Tk). Они держат старый
+# вспомогательный помощник и открытые окна выбора (GTK). Они держат старый
 # код в памяти, поэтому без остановки обновление не вступает в силу. Если демон
 # работал, он запускается снова, чтобы обои вернулись. Окна выбора сами не открываются.
 WAS_RUNNING=0

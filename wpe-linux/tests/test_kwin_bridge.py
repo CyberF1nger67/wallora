@@ -15,7 +15,6 @@ from wpe_linux.fullscreen import WindowWatcher
 from wpe_linux.engine import Session
 
 KDE = Session(session_type="wayland", desktop="KDE", wayland=True, x11=False, display=None)
-NIRI = Session(session_type="wayland", desktop="niri", wayland=True, x11=False, display=None)
 
 
 class SnapshotOwnershipTests(unittest.TestCase):

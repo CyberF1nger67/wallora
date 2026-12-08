@@ -40,6 +40,7 @@ from .catalog import Wallpaper
 from .config import Config
 from .displays import Display
 from .errors import EngineError
+from .options import OPTIONS, to_bool
 from .renderer import (
     EngineProcess,
     descendant_groups,
@@ -85,7 +86,7 @@ def resolve_engine(config: Config, steam_state: SteamState | None = None) -> Res
     if binary is None:
         raise EngineError(
             "The linux-wallpaperengine renderer is not installed. Run "
-            "`./scripts/install.sh` (or `./scripts/build-engine.sh`)."
+            "`./install.sh` from the project folder (or `wpe-linux/scripts/build-engine.sh`)."
         )
     assets_value = config.engine.get("assets_dir")
     if assets_value:
@@ -133,6 +134,26 @@ def _engine_supports(binary: Path, option: str) -> bool:
     return _SUPPORT_CACHE[key]
 
 
+_RENDER_SCALE = OPTIONS["render_scale"]
+
+
+def _render_scale(value) -> float:
+    """Масштаб рендера из сохранённой настройки.
+
+    Границы берутся из реестра options.py, а не дублируются здесь. Значение вне
+    границ или нечисловое заменяется на 1.0 с предупреждением в лог.
+    """
+    try:
+        scale = float(value or 1.0)
+    except (TypeError, ValueError):
+        scale = 1.0
+    if not _RENDER_SCALE.lo <= scale <= _RENDER_SCALE.hi:
+        LOG.warning("render_scale %r is outside [%s, %s]; using 1.0",
+                    value, _RENDER_SCALE.lo, _RENDER_SCALE.hi)
+        return 1.0
+    return round(scale, 3)
+
+
 def engine_environment(binary: Path) -> dict[str, str]:
     """Libraries shipped next to the engine (CEF, kissfft) must be found."""
     env = os.environ.copy()
@@ -178,12 +199,6 @@ class EngineSpec:
 def _append_flag(command: list[str], flag: str) -> None:
     if flag not in command:
         command.append(flag)
-
-
-def _bool(value, default: bool = True) -> bool:
-    if value is None:
-        return default
-    return bool(value)
 
 
 def build_spec(
@@ -234,32 +249,30 @@ def build_spec(
             command.extend(["--texture-filter", texture_filter])
         else:
             LOG.warning("engine has no --texture-filter (old build); texture filter ignored. Rebuild the engine.")
-    try:
-        render_scale = float(settings.get("render_scale") or 1.0)
-    except (TypeError, ValueError):
-        render_scale = 1.0
-    if not 0.25 <= render_scale <= 1.0:
-        render_scale = 1.0
+    render_scale = _render_scale(settings.get("render_scale"))
     # Only pass the flag when it changes something, so default setups keep the exact old command line.
     if render_scale != 1.0:
-        command.extend(["--render-scale", f"{render_scale:g}"])
+        if _engine_supports(resolved.binary, "--render-scale"):
+            command.extend(["--render-scale", f"{render_scale:g}"])
+        else:
+            LOG.warning("engine has no --render-scale (old build); render scale ignored. Rebuild the engine.")
 
-    if _bool(settings.get("muted"), False):
+    if to_bool(settings.get("muted"), False):
         _append_flag(command, "--silent")
     else:
         command.extend(["--volume", str(max(0, min(100, int(settings.get("volume") or 0))))])
-    if not _bool(settings.get("automute"), True):
+    if not to_bool(settings.get("automute"), True):
         _append_flag(command, "--noautomute")
-    if not _bool(settings.get("audio_reactive"), True):
+    if not to_bool(settings.get("audio_reactive"), True):
         _append_flag(command, "--no-audio-processing")
-    if not _bool(settings.get("interactive"), True):
+    if not to_bool(settings.get("interactive"), True):
         _append_flag(command, "--disable-mouse")
-    if not _bool(settings.get("parallax"), True):
+    if not to_bool(settings.get("parallax"), True):
         _append_flag(command, "--disable-parallax")
-    if not _bool(settings.get("particles"), True):
+    if not to_bool(settings.get("particles"), True):
         _append_flag(command, "--disable-particles")
 
-    pause = _bool(settings.get("pause_on_fullscreen"), True)
+    pause = to_bool(settings.get("pause_on_fullscreen"), True)
     if backend in {BACKEND_LAYER, BACKEND_X11_DESKTOP} and session.wayland:
         protocols = wayland_protocols()
         if pause and "zwlr_foreign_toplevel_management_v1" not in protocols:
@@ -270,7 +283,7 @@ def build_spec(
                 "This compositor does not expose wlr-foreign-toplevel-management; "
                 "automatic fullscreen pause is disabled."
             )
-        elif pause and _bool(settings.get("fullscreen_pause_only_active"), True):
+        elif pause and to_bool(settings.get("fullscreen_pause_only_active"), True):
             _append_flag(command, "--fullscreen-pause-only-active")
         if not pause:
             _append_flag(command, "--no-fullscreen-pause")
@@ -335,7 +348,7 @@ def build_spec(
         helper = paths.find_x11_helper()
         if helper is None:
             raise EngineError(
-                "The X11 desktop helper is not built. Run ./scripts/install.sh "
+                "The X11 desktop helper is not built. Run ./install.sh "
                 "(it compiles native/wpe-x11-helper.c)."
             )
         helper_command = [
@@ -349,7 +362,7 @@ def build_spec(
         ]
         # A desktop wallpaper must never steal clicks from icons or windows.
         helper_command.append("--input-none")
-        if not _bool(settings.get("interactive"), True):
+        if not to_bool(settings.get("interactive"), True):
             # Nothing to do beyond click-through, but keep the flag explicit.
             pass
 
@@ -365,7 +378,7 @@ def build_spec(
         log_path=log_path,
         helper_command=helper_command,
         warnings=warnings,
-        nice=10 if _bool(settings.get("low_priority"), False) else 0,
+        nice=10 if to_bool(settings.get("low_priority"), False) else 0,
     )
 
 

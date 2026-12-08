@@ -1,7 +1,6 @@
 """Окно выбора обоев на GTK 4: работает нативно на Wayland (и на X11).
 
-Это новая реализация интерфейса поверх тех же запросов к демону, что и Tk-версия
-(`picker.py`). Общие части (тема, размеры, фоновые задачи) лежат в gtk_common.py,
+Окно работает поверх запросов к демону. Общие части (тема, размеры, фоновые задачи) лежат в gtk_common.py,
 магазин Workshop — в gtk_store.py, диалоги — в gtk_dialogs.py.
 
 Тяжёлые операции (запросы к демону, декодирование превью) идут в потоках;
@@ -10,53 +9,27 @@
 
 from __future__ import annotations
 
-import os
 from typing import Any, Callable
 
 from . import theme
-from .gtk_common import (  # noqa: F401  (часть имён реэкспортируется для тестов и других модулей)
-    CARD_W,
-    dropdown_from_strings,
-    GLib,
-    GTK_ERROR,
-    Gdk,
-    Gio,
-    Gtk,
-    PREVIEW_H,
-    PREVIEW_W,
-    Pango,
-    SIDEBAR_W,
-    THUMB_H,
-    THUMB_POOL,
-    available,
-    clipped,
-    cover_pixbuf,
-    css_text,
-    display_problem,
-    hairline,
-    make_button,
-    muted_label,
-    run_background,
+from .gtk_common import (
+    dropdown_from_strings, GLib, GTK_ERROR, Gdk, Gio, Gtk, Pango, available, cover_pixbuf, css_text,
+    display_problem, hairline, make_button, muted_label, run_background,
+    run_background_checked,
 )
+from .gtk_details import DetailsMixin
 from .gtk_dialogs import GlobalSettingsWindow, open_link_window
-from .gtk_forms import GtkFieldForm
+from .gtk_grid import GridMixin
 from .gtk_preview import PreviewWindow
 from .gtk_store import StoreView
-from .pickerlogic import (
-    TYPE_NAMES,
-    display_choices,
-    display_label,
-    filter_entries,
-    plain_text,
-    property_field,
-    short,
-)
+from .pickerlogic import display_choices, display_label, short
 
 APP_ID = "org.wpe_linux.Picker"
-SEARCH_DELAY_MS = 150
+
+__all__ = ["APP_ID", "GtkPicker", "available", "cover_pixbuf", "css_text", "run_gtk_picker"]
 
 
-class GtkPicker:
+class GtkPicker(GridMixin, DetailsMixin):
     """Главное окно библиотеки обоев на GTK 4."""
 
     def __init__(self, request: Callable[..., dict]) -> None:
@@ -223,235 +196,9 @@ class GtkPicker:
         body.append(self._build_sidebar())
         return body
 
-    def _build_grid(self) -> Gtk.Widget:
-        self.flow = Gtk.FlowBox()
-        self.flow.set_valign(Gtk.Align.START)
-        self.flow.set_selection_mode(Gtk.SelectionMode.SINGLE)
-        self.flow.set_homogeneous(True)
-        self.flow.set_hexpand(True)
-        self.flow.set_min_children_per_line(1)
-        self.flow.set_max_children_per_line(30)
-        self.flow.set_column_spacing(theme.BUTTON_GAP * 2)
-        self.flow.set_row_spacing(theme.BUTTON_GAP * 2)
-        self.flow.set_margin_start(14)
-        self.flow.set_margin_top(10)
-        self.flow.set_margin_end(10)
-        self.flow.set_margin_bottom(10)
-        self.flow.set_filter_func(self._filter_card)
-        self.flow.connect("selected-children-changed", self._on_selection_changed)
-
-        # Viewport сам прокручивает к фокусу и при клике мышью двигает сетку.
-        # Отключаем это, а для стрелок/PageUp/PageDown подтягиваем карточку вручную.
-        viewport = Gtk.Viewport()
-        viewport.set_scroll_to_focus(False)
-        viewport.set_child(self.flow)
-        self._scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self._scroller.set_hexpand(True)
-        self._scroller.set_vexpand(True)
-        self._scroller.set_child(viewport)
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-released", self._on_grid_key)
-        self.flow.add_controller(keys)
-        return self._scroller
-
     _NAV_KEYS = ("Left", "Right", "Up", "Down", "Home", "End", "Page_Up", "Page_Down")
 
-    def _on_grid_key(self, _ctrl, keyval, _code, _state) -> None:
-        if keyval in [getattr(Gdk, f"KEY_{name}") for name in self._NAV_KEYS]:
-            GLib.idle_add(self._reveal_selected)
-
-    def _reveal_selected(self) -> bool:
-        """Минимальная прокрутка, чтобы выбранная карточка была видна целиком."""
-        selected = self.flow.get_selected_children()
-        if not selected:
-            return False
-        bounds = selected[0].compute_bounds(self.flow)
-        if not bounds[0]:
-            return False
-        rect = bounds[1]
-        adj = self._scroller.get_vadjustment()
-        top, bottom = rect.get_y(), rect.get_y() + rect.get_height()
-        if top < adj.get_value():
-            adj.set_value(top - 10)
-        elif bottom > adj.get_value() + adj.get_page_size():
-            adj.set_value(bottom - adj.get_page_size() + 10)
-        return False
-
-    def _build_sidebar(self) -> Gtk.Widget:
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        side.add_css_class("sidebar")
-        side.set_size_request(SIDEBAR_W, -1)
-        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        panel.set_margin_start(22)
-        panel.set_margin_end(22)
-        panel.set_margin_top(20)
-        panel.set_margin_bottom(20)
-        side.append(panel)
-        panel.set_hexpand(False)
-
-        self.preview = Gtk.Picture()
-        self.preview.set_content_fit(Gtk.ContentFit.COVER)
-        self.preview.set_size_request(PREVIEW_W, PREVIEW_H)
-        self.preview.add_css_class("thumb")
-        click = Gtk.GestureClick()
-        click.connect("released", lambda _g, _n, _x, _y: self.open_preview())
-        self.preview.add_controller(click)
-        panel.append(clipped(self.preview, PREVIEW_W, PREVIEW_H))
-
-        # Заголовок переносится не больше чем на две строки и обрезается многоточием.
-        # max_width_chars задаёт натуральную ширину, поэтому длинное название не
-        # раздвигает панель (в новых GTK без него перенос считает всю строку).
-        self.title = Gtk.Label(label="Ничего не выбрано", xalign=0)
-        self.title.add_css_class("brand")
-        self.title.set_wrap(True)
-        self.title.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-        self.title.set_ellipsize(Pango.EllipsizeMode.END)
-        self.title.set_lines(2)
-        self.title.set_max_width_chars(24)
-        self.title.set_margin_top(16)
-        panel.append(self.title)
-
-        self.meta = muted_label("Выберите обои из библиотеки", wrap=True)
-        self.meta.set_ellipsize(Pango.EllipsizeMode.END)
-        self.meta.set_lines(2)
-        self.meta.set_max_width_chars(34)
-        self.meta.set_margin_top(3)
-        panel.append(self.meta)
-
-        self.tags = muted_label("", wrap=True)
-        self.tags.add_css_class("faint")
-        self.tags.set_ellipsize(Pango.EllipsizeMode.END)
-        self.tags.set_lines(2)
-        self.tags.set_max_width_chars(34)
-        self.tags.set_margin_top(6)
-        panel.append(self.tags)
-
-        buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=theme.BUTTON_GAP)
-        buttons.set_margin_top(16)
-        self.apply_button = make_button("Применить", "primary")
-        self.apply_button.connect("clicked", lambda _b: self.apply_selected())
-        buttons.append(self.apply_button)
-        self.save_props_button = make_button("Сохранить свойства")
-        self.save_props_button.connect("clicked", lambda _b: self.save_props())
-        buttons.append(self.save_props_button)
-        self.delete_button = make_button("Удалить обои", "danger")
-        self.delete_button.connect("clicked", lambda _b: self.delete_selected())
-        buttons.append(self.delete_button)
-        panel.append(buttons)
-
-        props_head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-        props_head.set_margin_top(18)
-        props_head.append(hairline())
-        section = Gtk.Label(label="СВОЙСТВА", xalign=0)
-        section.add_css_class("section")
-        section.set_margin_top(8)
-        props_head.append(section)
-        panel.append(props_head)
-
-        self._props_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        self._props_box.set_margin_end(6)
-        props_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
-        props_scroll.set_vexpand(True)
-        props_scroll.set_child(self._props_box)
-        panel.append(props_scroll)
-
-        self._props_ref: str | None = None
-        self._props_form: GtkFieldForm | None = None
-        self._clear_props("Выберите обои")
-        self._set_selection_enabled(False)
-
-        # Окно прокрутки с EXTERNAL по горизонтали не подстраивается под ширину
-        # содержимого: длинное название или поле свойств не растягивают сайдбар,
-        # а значит сетка слева не перестраивается при выборе другого обоя.
-        # По вертикали (NEVER) ребёнок получает всю высоту, vexpand свойств работает.
-        # Горизонтальная прокрутка выключена, а ширина задана явно: минимальная ширина
-        # окна не зависит от содержимого. Всё, что шире панели (длинная строка
-        # в описании, поле значения), обрезается, а не раздвигает окно.
-        wrapper = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                     vscrollbar_policy=Gtk.PolicyType.NEVER)
-        wrapper.set_propagate_natural_width(False)
-        wrapper.set_min_content_width(SIDEBAR_W)
-        wrapper.set_hexpand(False)
-        wrapper.set_size_request(SIDEBAR_W, -1)
-        wrapper.set_child(side)
-        side.set_size_request(-1, -1)
-        return wrapper
-
     # ----- свойства обоев ----------------------------------------------
-
-    def _clear_props(self, text: str | None) -> None:
-        self._props_form = None
-        child = self._props_box.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self._props_box.remove(child)
-            child = following
-        if text:
-            label = muted_label(text, wrap=True)
-            label.set_margin_top(4)
-            self._props_box.append(label)
-
-    def _load_props(self, entry: dict[str, Any]) -> None:
-        ref = entry.get("ref") or entry.get("id")
-        self._props_ref = ref
-        self._clear_props("Загрузка свойств…")
-
-        def work():
-            return self._request("wallpaper-settings", ref=ref)
-
-        def done(info, error) -> None:
-            if ref != self._props_ref:
-                return  # пользователь уже выбрал другие обои
-            if error is not None or info is None:
-                self._clear_props("Не удалось загрузить свойства.")
-                return
-            self._build_props(info)
-
-        run_background(work, done)
-
-    def _build_props(self, info: dict[str, Any]) -> None:
-        properties = info.get("properties") or {}
-        stored = (info.get("settings") or {}).get("properties") or {}
-        self._clear_props(None)
-        if not properties:
-            self._clear_props("У этих обоев нет настраиваемых свойств.")
-            return
-        form = GtkFieldForm(stacked=True)
-        for key, item in properties.items():
-            item = item if isinstance(item, dict) else {"value": item}
-            kind, extra = property_field(item)
-            label = plain_text(str(item.get("text") or key)) or key
-            if kind == "info":
-                form.add_info(self._props_box, label)
-                continue
-            value = stored.get(key, item.get("value"))
-            form.add(self._props_box, key, label, kind, extra, value)
-        self._props_form = form
-
-    def save_props(self) -> None:
-        if self._selected is None or self._props_form is None or self._props_ref is None:
-            return
-        ref = self._props_ref
-        try:
-            props = self._props_form.values()
-        except ValueError as exc:
-            self._set_status(f"Проверьте значения свойств: {exc}")
-            return
-
-        def work():
-            return self._request("set-wallpaper-settings", ref=ref, values={"properties": props})
-
-        def done(result, error) -> None:
-            if error is not None:
-                self._set_status(error)
-                return
-            assigned = (result or {}).get("displays") or []
-            if assigned:
-                self._set_status(f"Свойства сохранены и применены на: {', '.join(assigned)}")
-            else:
-                self._set_status("Свойства сохранены. Они применятся при выборе этих обоев.")
-
-        run_background(work, done)
 
     def _build_footer(self) -> Gtk.Widget:
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -524,145 +271,9 @@ class GtkPicker:
     def _on_display_changed(self) -> None:
         self._update_buttons()
 
-    def _fill_grid(self) -> None:
-        """Строит карточки один раз на загрузку; поиск лишь скрывает их фильтром."""
-        child = self.flow.get_first_child()
-        while child is not None:
-            following = child.get_next_sibling()
-            self.flow.remove(child)
-            child = following
-        self._selected = None
-        for entry in self._entries:
-            self.flow.append(self._make_card(entry))
-        self.flow.invalidate_filter()
-        self._set_selection_enabled(False)
-        self._show_sidebar(None)
-
-    def _make_card(self, entry: dict[str, Any]) -> Gtk.FlowBoxChild:
-        child = Gtk.FlowBoxChild()
-        child.set_halign(Gtk.Align.START)
-        child.set_hexpand(False)
-        child.add_css_class("card")
-        child.entry = entry  # type: ignore[attr-defined]
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        box.set_size_request(CARD_W, -1)
-        box.set_halign(Gtk.Align.START)
-        box.set_hexpand(False)
-
-        overlay = Gtk.Overlay()
-        picture = Gtk.Picture()
-        picture.set_content_fit(Gtk.ContentFit.COVER)
-        picture.set_can_shrink(True)
-        picture.set_hexpand(False)
-        picture.set_size_request(CARD_W - 4, THUMB_H - 4)
-        picture.add_css_class("thumb")
-        overlay.set_child(picture)
-        type_name = TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or "")
-        if type_name:
-            badge = Gtk.Label(label=type_name.upper())
-            badge.add_css_class("card-badge")
-            badge.set_halign(Gtk.Align.START)
-            badge.set_valign(Gtk.Align.START)
-            overlay.add_overlay(badge)
-        box.append(overlay)
-
-        title = Gtk.Label(label=entry.get("title") or "Без названия", xalign=0)
-        title.add_css_class("card-title")
-        title.set_ellipsize(Pango.EllipsizeMode.END)
-        title.set_max_width_chars(26)
-        title.set_margin_top(10)
-        box.append(title)
-
-        meta_bits = [type_name or "обои"]
-        if entry.get("audio"):
-            meta_bits.append("звук")
-        if not entry.get("supported"):
-            meta_bits.append("не поддерживается")
-        box.append(muted_label("  ·  ".join(meta_bits)))
-
-        child.set_child(box)
-        self._load_thumb(entry.get("preview"), (CARD_W - 4, THUMB_H - 4), picture)
-        return child
-
-    def _filter_card(self, child: Gtk.FlowBoxChild) -> bool:
-        entry = getattr(child, "entry", None)
-        if entry is None:
-            return True
-        return bool(filter_entries([entry], self._query))
-
-    def _on_search_changed(self, entry) -> None:
-        if self._search_timer:
-            GLib.source_remove(self._search_timer)
-        self._search_timer = GLib.timeout_add(SEARCH_DELAY_MS, self._apply_search, entry.get_text())
-
-    def _apply_search(self, text: str) -> bool:
-        self._search_timer = 0
-        self._query = text
-        self.flow.invalidate_filter()
-        return False
-
     # ----- превью -------------------------------------------------------
 
-    def _load_thumb(self, path: str | None, size: tuple[int, int], picture) -> None:
-        """Декодирует картинку в фоне и ставит её в picture (кэш по пути и размеру)."""
-        if not path or not os.path.isfile(path):
-            return
-        key = (path, size)
-        cached = self._textures.get(key)
-        if cached is not None:
-            picture.set_paintable(cached)
-            return
-
-        def done(pixbuf, _error) -> None:
-            if pixbuf is None:
-                return  # битый файл — карточка останется без картинки
-            texture = Gdk.Texture.new_for_pixbuf(pixbuf)
-            self._textures[key] = texture
-            picture.set_paintable(texture)
-
-        run_background(lambda: cover_pixbuf(path, size), done, executor=THUMB_POOL)
-
-    def _show_sidebar(self, entry: dict[str, Any] | None) -> None:
-        if entry is None:
-            self.title.set_text("Ничего не выбрано")
-            self.meta.set_text("Выберите обои из библиотеки")
-            self.tags.set_text("")
-            self.preview.set_paintable(None)
-            return
-        self.title.set_text(entry.get("title") or "Без названия")
-        self.title.set_tooltip_text(entry.get("title") or "Без названия")
-        bits = [TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or "?")]
-        if entry.get("id"):
-            bits.append(f"ID {entry['id']}")
-        if entry.get("audio"):
-            bits.append("со звуком")
-        if not entry.get("supported"):
-            bits.append("не поддерживается рендерером")
-        self.meta.set_text("  ·  ".join(bits))
-        self.tags.set_text("  ·  ".join((entry.get("tags") or [])[:6]))
-        self._load_thumb(entry.get("preview"), (PREVIEW_W, PREVIEW_H), self.preview)
-
     # ----- выбор и действия ---------------------------------------------
-
-    def _on_selection_changed(self, flow) -> None:
-        selected = flow.get_selected_children()
-        entry = getattr(selected[0], "entry", None) if len(selected) == 1 else None
-        self._selected = entry
-        self._show_sidebar(entry)
-        self._set_selection_enabled(entry is not None)
-        if entry is None:
-            self._props_ref = None
-            self._clear_props("Выберите обои")
-        else:
-            self._load_props(entry)
-
-    def _set_selection_enabled(self, enabled: bool) -> None:
-        self.apply_button.set_sensitive(enabled)
-        self.save_props_button.set_sensitive(enabled)
-        self.delete_button.set_sensitive(enabled)
-
-    def _update_buttons(self) -> None:
-        self._set_selection_enabled(self._selected is not None)
 
     def apply_selected(self) -> None:
         entry = self._selected
@@ -733,43 +344,15 @@ class GtkPicker:
         def work():
             return self._request("delete", ref=ref, confirm=True)
 
-        def done(_result, error) -> None:
-            if error is not None:
-                self._set_status(error)
-                return
+        def done(_result) -> None:
             self._selected = None
             # Итог удаления показываем после перезагрузки библиотеки, иначе её статус его затрёт.
             self._status_after_load = f"Удалено: {title}"
             self.reload()
 
-        run_background(work, done)
+        run_background_checked(work, done, self._set_status)
 
     # ----- предпросмотр ---------------------------------------------------
-
-    def _visible_entries(self) -> list[dict[str, Any]]:
-        """Обои в том порядке, в котором они показаны в сетке (с учётом поиска)."""
-        result = []
-        child = self.flow.get_child_at_index(0)
-        index = 0
-        while child is not None:
-            if self._filter_card(child):
-                result.append(child.entry)
-            index += 1
-            child = self.flow.get_child_at_index(index)
-        return result
-
-    def _select_entry(self, entry: dict[str, Any]) -> None:
-        """Выделяет в сетке карточку с тем же ref, что у entry."""
-        ref = entry.get("ref") or entry.get("id")
-        child = self.flow.get_child_at_index(0)
-        index = 0
-        while child is not None:
-            other = getattr(child, "entry", None)
-            if other is not None and (other.get("ref") or other.get("id")) == ref:
-                self.flow.select_child(child)
-                return
-            index += 1
-            child = self.flow.get_child_at_index(index)
 
     def open_preview(self) -> None:
         """Пробел или клик по превью: полноэкранный просмотр текущих обоев."""
@@ -848,17 +431,14 @@ class GtkPicker:
         def work():
             return self._request("get-global")
 
-        def done(info, error) -> None:
-            if error is not None:
-                self._set_status(error)
-                return
+        def done(info) -> None:
             self._settings_window = GlobalSettingsWindow(
                 self.window, self._request, (info or {}).get("settings") or {},
                 self._after_global_saved, on_steam_key=self._on_steam_key_changed,
             )
             self._settings_window.window.present()
 
-        run_background(work, done)
+        run_background_checked(work, done, self._set_status)
 
     def _after_global_saved(self, _result: dict) -> None:
         self._set_status("Общие настройки сохранены и применены.")

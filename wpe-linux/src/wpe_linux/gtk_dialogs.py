@@ -1,7 +1,6 @@
 """Диалоги GTK 4: ключ Steam, общие настройки, просмотр, ссылка Workshop.
 
-Каждое окно строится из тех же запросов к демону и к workshop_store, что и Tk-версия
-(picker.py), поэтому поведение совпадает. Тяжёлые операции идут через run_background.
+Каждое окно строится из запросов к демону и к workshop_store. Тяжёлые операции идут через run_background_checked.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from .gtk_common import (
     hairline,
     make_button,
     muted_label,
-    run_background,
+    run_background_checked,
 )
 
 
@@ -149,15 +148,16 @@ class SteamKeyBox(Gtk.Box):
                 return False, str(exc)
             return True, "Ключ работает: Steam принял запрос."
 
-        def done(result, error) -> None:
+        def done(result) -> None:
             self._busy = False
-            if error is not None:
-                self.show_note(error, bad=True)
-                return
             ok, message = result
             self.show_note(message, bad=not ok)
 
-        run_background(work, done)
+        def failed(error: str) -> None:
+            self._busy = False
+            self.show_note(error, bad=True)
+
+        run_background_checked(work, done, failed)
 
 
 def _open_url(url: str) -> None:
@@ -233,7 +233,7 @@ def hairline_v() -> Gtk.Widget:
 class GlobalSettingsWindow:
     """Общие настройки: разделы слева, поля справа. Сохранение — set-global.
 
-    Порт GlobalSettingsDialog из picker.py. Режим производительности подставляет
+    Режим производительности подставляет
     значения пресета в поля; ручная правка полей переключает режим на «Свой».
     """
 
@@ -246,7 +246,6 @@ class GlobalSettingsWindow:
         self._on_saved = on_saved
         self._form = GtkFieldForm(stacked=False)
         self._mode_codes = [code for code, _label in MODE_LABELS]
-        self._hints = MODE_HINTS
 
         self.window, content = _dialog_window(parent_widget, "Настройки",
                                               "Общие параметры для всех обоев", 880, 640)
@@ -400,7 +399,7 @@ class GlobalSettingsWindow:
 def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Window:
     """Окно «Скачать обои»: вставьте ссылку Workshop или id; Enter или «Добавить» — отправить.
 
-    Порт PromptDialog из picker.py. on_submit получает непустой текст; сам запрос
+    on_submit получает непустой текст; сам запрос
     к Steam выполняет вызывающая сторона в фоне.
     """
     window, content = _dialog_window(parent_widget, "Скачать обои",

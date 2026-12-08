@@ -6,8 +6,6 @@
 #include "RenderContext.h"
 
 #include "WallpaperEngine/Data/Model/Project.h"
-#include "WallpaperEngine/Logging/Log.h"
-#include "WallpaperEngine/Render/FBOProvider.h"
 
 namespace WallpaperEngine::Render {
 RenderContext::RenderContext (
@@ -43,10 +41,6 @@ void RenderContext::render (Drivers::Output::OutputViewport* viewport) {
 
 void RenderContext::setWallpaper (const std::string& display, std::shared_ptr<CWallpaper> wallpaper) {
     wallpaper->setDestinationFramebuffer (this->m_app.getDestinationFramebuffer ());
-    sLog.out (
-	"render size ", wallpaper->getFBO ()->getRealWidth (), "x", wallpaper->getFBO ()->getRealHeight (), " (scale ",
-	renderScaleFactor (), ") for ", display
-    );
     this->m_wallpapers.insert_or_assign (display, wallpaper);
 }
 

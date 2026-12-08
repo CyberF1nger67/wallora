@@ -14,9 +14,37 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .options import (
+    BOOLEAN_KEYS,
+    CHOICES,
+    DISPLAY_OVERRIDES,
+    GLOBAL_EXTRA_KEYS,
+    GLOBAL_KEYS,
+    OPTIONS,
+    WALLPAPER_KEYS,
+    coerce_option,
+)
 
 
-PICKER_CHOICES = ("auto", "gtk", "tk")
+__all__ = [
+    "BOOLEAN_KEYS",
+    "CHOICES",
+    "Config",
+    "DISPLAY_OVERRIDES",
+    "GLOBAL_EXTRA_KEYS",
+    "GLOBAL_KEYS",
+    "OPTIONS",
+    "PICKER_CHOICES",
+    "PRESETS",
+    "WALLPAPER_KEYS",
+    "coerce_global_value",
+    "coerce_option",
+    "coerce_wallpaper_value",
+]
+
+
+# Окно выбора: только GTK 4. Старое значение "tk" в конфиге заменяется на "auto".
+PICKER_CHOICES = ("auto", "gtk")
 
 DEFAULTS: dict[str, Any] = {
     "version": 2,
@@ -58,26 +86,12 @@ DEFAULTS: dict[str, Any] = {
         "env": {},
     },
     "ui": {
-        # Какое окно выбора открывать: auto (GTK 4, если доступен, иначе Tk), gtk или tk.
+        # Окно выбора: auto или gtk (единственное окно — GTK 4).
         "picker": "auto",
     },
     "displays": {},
     "wallpapers": {},
 }
-
-# Setting key sets, choices and validation come from the registry in options.py.
-from .options import (  # noqa: E402  (re-exported for existing callers)
-    BOOLEAN_KEYS,
-    CHOICES,
-    DISPLAY_OVERRIDES,
-    GLOBAL_EXTRA_KEYS,
-    GLOBAL_KEYS,
-    OPTIONS,
-    WALLPAPER_KEYS,
-    coerce_option,
-    to_bool as _to_bool,
-)
-
 
 def coerce_global_value(key: str, value: Any) -> Any:
     """Validate one global setting (engine-wide, applies to every wallpaper)."""

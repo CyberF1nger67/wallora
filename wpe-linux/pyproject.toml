@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wpe-linux"
-version = "1.0.0"
+version = "0.9.0"
 description = "Use Steam's Wallpaper Engine library and Workshop content on Linux"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
@@ -22,8 +22,10 @@ classifiers = [
 ]
 dependencies = []
 
+# GTK 4 is required for the picker window. On Fedora and Debian/Ubuntu install it with the
+# system packages (see INSTALL.md); the pip extra below only helps when PyGObject is already built.
 [project.optional-dependencies]
-gnome = ["PyGObject>=3.42"]
+gtk = ["PyGObject>=3.42"]
 
 [project.scripts]
 wpe-linux = "wpe_linux.cli:main"
@@ -38,5 +40,3 @@ package-dir = { "" = "src" }
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-wpe_linux = ["data/*"]

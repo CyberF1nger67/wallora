@@ -23,9 +23,6 @@ class ModeChangesTests(unittest.TestCase):
         values["fps"] = 999
         self.assertNotEqual(PRESETS["balanced"]["fps"], 999)
 
-    def test_mode_codes_follow_the_labels(self):
-        self.assertEqual(schema.MODE_CODES, [code for code, _ in schema.MODE_LABELS])
-
 
 class SaveGlobalTests(unittest.TestCase):
     def test_success_returns_the_daemon_result(self):

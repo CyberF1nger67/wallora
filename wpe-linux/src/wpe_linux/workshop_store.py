@@ -265,7 +265,7 @@ def fetch_preview(item: dict[str, Any], timeout: float = 15.0) -> Path | None:
     return target
 
 
-# Shown in the store when no Steam Web API key is saved (both Tk and GTK windows).
+# Shown in the store when no Steam Web API key is saved (GTK window).
 NEED_KEY_TITLE = "Нужен ключ Steam Web API"
 NEED_KEY_HINT = (
     "Добавьте свой ключ в «Настройки → Steam» или нажмите «Ключ Steam» внизу. "

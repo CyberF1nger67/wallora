@@ -39,7 +39,7 @@ class ComponentSelectionTests(unittest.TestCase):
     def test_all_installs_everything(self) -> None:
         out = run_installer("--components", "all")
         self.assertIn("gtk4", out)
-        self.assertIn("python3-tkinter python3-pillow", out)
+        self.assertNotIn("python3-tkinter", out)
         self.assertIn("cmake -S", out)
         self.assertIn("mpv-devel", out)
 
@@ -52,14 +52,14 @@ class ComponentSelectionTests(unittest.TestCase):
         self.assertIn("Ни одно окно выбора не выбрано", out)
 
     def test_no_deps_skips_packages_but_keeps_plan(self) -> None:
-        out = run_installer("--components", "gtk,tk", "--no-deps")
+        out = run_installer("--components", "gtk", "--no-deps")
         self.assertIn("Пакеты пропущены (--no-deps)", out)
         self.assertNotIn("dnf -y install", out)
 
     def test_apt_family_uses_debian_package_names(self) -> None:
-        out = run_installer("--components", "gtk,tk", family="apt")
+        out = run_installer("--components", "gtk", family="apt")
         self.assertIn("gir1.2-gtk-4.0 python3-gi", out)
-        self.assertIn("python3-tk python3-pil", out)
+        self.assertNotIn("python3-tk ", out)
         self.assertNotIn("dnf -y install", out)
 
     def test_unknown_component_is_rejected(self) -> None:
@@ -77,8 +77,13 @@ class ComponentSelectionTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=120)
         text = result.stdout.replace("\r", "")
         self.assertIn("[ ] Окно выбора на GTK 4", text)  # пункт 2 выключен
-        self.assertIn("Ставлю пакеты (dnf): python3-tkinter python3-pillow", text)
         self.assertNotIn("Ставлю пакеты (dnf): gtk4", text)
+
+    def test_tk_option_is_gone(self) -> None:
+        env = dict(os.environ, WPE_PKG_FAMILY="dnf")
+        result = subprocess.run(["bash", str(INSTALLER), "--dry-run", "--components", "tk"],
+                                capture_output=True, text=True, timeout=60, env=env)
+        self.assertNotEqual(result.returncode, 0)
 
 
 if __name__ == "__main__":

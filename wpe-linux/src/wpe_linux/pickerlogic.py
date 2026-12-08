@@ -1,13 +1,25 @@
-"""Логика пикера, не зависящая от набора виджетов (Tk или GTK).
+"""Логика пикера, не зависящая от набора виджетов.
 
 Фильтрация списка, подписи мониторов, сокращение текста и ключи для сравнения
-карточек. Здесь нет импортов tkinter, поэтому модуль можно использовать и из
-GTK-версии.
+карточек. Здесь нет GUI-импортов.
 """
 
 from __future__ import annotations
 
 from typing import Any
+
+def cover_geometry(src_w: int, src_h: int, target_w: int, target_h: int) -> tuple[int, int, int, int]:
+    """Размер масштабированного изображения и смещение обрезки, чтобы заполнить область.
+
+    Работает как CSS cover: сохраняет пропорции и обрезает лишнее по центру.
+    Возвращает (scaled_w, scaled_h, left, top). Чистая арифметика, без GUI, поэтому
+    её использует окно GTK.
+    """
+    scale = max(target_w / src_w, target_h / src_h)
+    scaled_w = max(target_w, round(src_w * scale))
+    scaled_h = max(target_h, round(src_h * scale))
+    return scaled_w, scaled_h, (scaled_w - target_w) // 2, (scaled_h - target_h) // 2
+
 
 TYPE_NAMES = {"scene": "сцена", "video": "видео", "web": "веб", "application": "приложение"}
 
@@ -48,15 +60,9 @@ def short(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def card_key(entry: dict[str, Any]) -> tuple:
-    """What a card shows; when these match, the grid does not need rebuilding."""
-    return (entry.get("ref"), entry.get("title"), entry.get("preview"), entry.get("type"),
-            entry.get("supported"), entry.get("audio"))
-
-
 # ----- значения полей формы ------------------------------------------------
 #
-# Одна логика для Tk (picker.py FieldForm) и GTK (gtk_forms.py): как показать
+# Логика для GTK (gtk_forms.py): как показать
 # значение в поле и как превратить текст поля обратно в значение.
 
 def field_text(kind: str, extra, value) -> str:
