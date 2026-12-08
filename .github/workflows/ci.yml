@@ -18,13 +18,9 @@ jobs:
       - run: bash -n install.sh && bash -n wallora/scripts/install.sh && bash -n wallora/scripts/lib/packages.sh
       # The patch must apply cleanly to a clean engine-src, and a second run must be skipped.
       # Work on a copy so the working tree is not changed.
-      - name: Патч render_scale накладывается на чистый engine-src
-        run: |
-          cp -a . /tmp/apply-check
-          cd /tmp/apply-check
-          ./patches/apply.sh
-          ./patches/apply.sh | tee /tmp/second-run.log
-          grep -q 'уже применён' /tmp/second-run.log
+      # The render-scale change is a commit inside engine-src (no build-time patching).
+      - name: Флаг --render-scale есть в engine-src
+        run: grep -q -- '--render-scale' engine-src/src/WallpaperEngine/Application/ApplicationContext.cpp
       - run: wallora/scripts/test.sh fast
 
   # GTK 4 GUI tests under Xvfb.

@@ -3,7 +3,7 @@
 # Install Wallpaper Engine for Linux (Steam Edition) for the current user.
 #
 # Wrapper and service stage. The main entry point is ./install.sh in the project root:
-# it installs packages, applies patches, builds the engine, and then calls this script.
+# it installs packages, builds the engine, and then calls this script.
 # Run this file directly only to reinstall the service or the wrapper.
 #
 # It does NOT copy or re-download wallpapers.  It installs:

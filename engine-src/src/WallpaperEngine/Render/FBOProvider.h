@@ -8,6 +8,15 @@
 namespace WallpaperEngine::Render {
 using namespace WallpaperEngine::Data::Model;
 
+/**
+ * Fraction of the output resolution that offscreen buffers are rendered at (--render-scale).
+ * Only the FBO allocation is scaled; logical/scene coordinates and the presented size are not.
+ */
+inline float& renderScaleFactor () {
+    static float factor = 1.0f;
+    return factor;
+}
+
 class FBOProvider {
 public:
     explicit FBOProvider (const FBOProvider* parent);

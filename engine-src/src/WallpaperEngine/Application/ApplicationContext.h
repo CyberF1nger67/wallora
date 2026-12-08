@@ -115,6 +115,12 @@ public:
 	    int maximumFPS;
 	    /** Hardware decoder passed to libmpv */
 	    std::string hwdec;
+	    /** Fraction of the output resolution offscreen buffers are rendered at (0.25-1.0) */
+	    float renderScale;
+	    /** full, half or quarter: how much texture resolution is kept on the GPU */
+	    std::string textureQuality;
+	    /** default, linear or nearest: texture filtering (default keeps the original setup) */
+	    std::string textureFilter;
 	    /** Indicates if pausing should happen when something goes fullscreen */
 	    bool pauseOnFullscreen;
 	    /**
@@ -203,6 +209,9 @@ public:
             .mode = NORMAL_WINDOW,
             .maximumFPS = 30,
             .hwdec = "auto",
+            .renderScale = 1.0f,
+            .textureQuality = "full",
+            .textureFilter = "default",
             .pauseOnFullscreen = true,
             .pauseOnFullscreenOnlyWhenActive = false,
             .fullscreenPauseIgnoreAppIds = {},

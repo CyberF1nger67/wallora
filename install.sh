@@ -7,8 +7,6 @@
 #   * the GTK 4 picker (the main UI, native on Wayland);
 # System packages for the selected components are installed (dnf on Fedora, apt on Debian/Ubuntu).
 #
-# Patches from patches/ are applied automatically (already applied ones are skipped).
-#
 # Usage:
 #   ./install.sh                          # interactive selection (in a terminal)
 #   ./install.sh --yes                    # no prompts: default values
@@ -236,7 +234,7 @@ summary() {
 }
 
 banner
-step 1 7 "Component selection"
+step 1 6 "Component selection"
 if [[ -n "$COMPONENTS_ARG" ]]; then
     set_defaults
     apply_components_arg
@@ -287,14 +285,7 @@ install_packages() {
     esac
 }
 
-step 2 7 "System packages"
-if [[ "$DO_DEPS" == "1" && "$PKG_FAMILY" == "dnf" ]]; then
-    if [[ "$DRY_RUN" == "0" ]] && ! command -v patch >/dev/null 2>&1; then
-        say "Installing patch (needed for patches)"
-        run $SUDO dnf -y install patch
-    fi
-fi
-
+step 2 6 "System packages"
 if [[ "$PKG_FAMILY" == "apt" && "$DO_DEPS" == "1" && "$DRY_RUN" == "0" ]]; then
     say "Updating package list (apt)"
     run $SUDO apt-get update -qq
@@ -325,20 +316,9 @@ if [[ "$BUILD_ENGINE" == "1" && "$DO_DEPS" == "1" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Patches from patches/
-
-step 3 7 "Patches"
-if [[ "$DRY_RUN" == "1" ]]; then
-    dry "Applying patches from patches/"
-else
-    say "Applying patches from patches/"
-    "$ROOT/patches/apply.sh"
-fi
-
-# ---------------------------------------------------------------------------
 # 3. Engine
 
-step 4 7 "Engine"
+step 3 6 "Engine"
 if [[ "${CHOSEN[engine]}" == "1" && "$BUILD_ENGINE" == "0" ]]; then
     say "Engine already installed, skipping the build: $ENGINE_DIR/linux-wallpaperengine"
 elif [[ "$BUILD_ENGINE" == "1" ]]; then
@@ -372,7 +352,7 @@ fi
 # ---------------------------------------------------------------------------
 # 4. wallora wrapper (the engine is already in place, hence --skip-engine)
 
-step 5 7 "wallora wrapper"
+step 4 6 "wallora wrapper"
 say "Installing wallora"
 WRAP_ARGS=(--skip-engine --engine-dir "$ENGINE_DIR" --no-picker-deps)
 [[ "$DO_DEPS" == "1" ]] && WRAP_ARGS+=(--install-deps)
@@ -383,7 +363,7 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step 6 7 "Settings"
+step 5 6 "Settings"
 # 5. render_scale into the config
 
 if [[ -n "$RENDER_SCALE" ]]; then
@@ -430,7 +410,7 @@ fi
 # ---------------------------------------------------------------------------
 # 6. Start
 
-step 7 7 "Start"
+step 6 6 "Start"
 if [[ "$START" == "1" ]]; then
     say "Starting wallora"
     if [[ "$DRY_RUN" == "1" ]]; then

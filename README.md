@@ -89,7 +89,7 @@ English version: [README.en.md](README.en.md).
 
 Если пакеты уже стоят: `./install.sh --no-deps --render-scale 0.75`.
 
-Установщик в корне проекта — основной. Он ставит системные пакеты, применяет патчи из `patches/`, собирает движок, выбирает окна и затем сам вызывает этап обёртки. Файл `wallora/scripts/install.sh` — внутренний этап обёртки и службы systemd. Напрямую он нужен только для переустановки службы или обёртки, например `./wallora/scripts/install.sh --skip-engine`.
+Установщик в корне проекта — основной. Он ставит системные пакеты, собирает движок, выбирает окна и затем сам вызывает этап обёртки. Файл `wallora/scripts/install.sh` — внутренний этап обёртки и службы systemd. Напрямую он нужен только для переустановки службы или обёртки, например `./wallora/scripts/install.sh --skip-engine`.
 
 ### Системные пакеты (Fedora)
 
@@ -114,8 +114,6 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 Нужен интернет: CMake при первом запуске скачает CEF (около 1 ГБ).
 
 ```bash
-cd wallora
-./patches/apply.sh
 cd engine-src
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build -j$(nproc)
@@ -165,11 +163,9 @@ chmod +x "$PREFIX/linux-wallpaperengine"
 
 Укажите `"render_scale": 1.0` в конфиге. Старый движок можно вернуть из `~/wallora-engine-backup`.
 
-### Патчи
+### Правка движка
 
-Всё, что лежит в `patches/*.patch`, применяется к исходникам автоматически: `./install.sh` сам вызывает `patches/apply.sh` до сборки движка. Патч ищется в `engine-src` или `wallora`, уже применённые пропускаются, так что повторный запуск безопасен. Если патч не подходит (исходники правили вручную), установка остановится с сообщением.
-
-Применить вручную: `./patches/apply.sh`.
+Флаг `--render-scale` — это коммит в истории `engine-src` поверх upstream. Установка и сборка ничего не накладывают на исходники.
 
 ### Окно выбора на Wayland (GTK 4)
 
@@ -238,7 +234,7 @@ wallora doctor
 ```
 
 - **Демон** держит по одному процессу рендера на монитор, перезапускает упавшие, следит за подключением мониторов и полноэкранными окнами.
-- **Движок** — [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine), вендорен в `engine-src/` на коммите `a0ddce5`. Локальная правка (флаг `--render-scale`) лежит в `patches/` и накладывается скриптом `patches/apply.sh`, который вызывает установщик. Сам `engine-src/` остаётся чистым upstream.
+- **Движок** — [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine), вендорен в `engine-src/` на коммите `a0ddce5`. Локальная правка (флаг `--render-scale`) уже в `engine-src/` отдельным коммитом поверх upstream.
 - **Протокол** между CLI, окнами и демоном описан одной таблицей в `protocol.py`. Настройки описаны одним реестром в `options.py`, поэтому новая настройка — это одна строка.
 
 ## Структура репозитория
@@ -251,7 +247,6 @@ wallora doctor
 | `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | расширение GNOME для значков рабочего стола |
 | `engine-src/` | вендорный движок linux-wallpaperengine |
-| `patches/` | локальные патчи движка |
 | `install.sh` | установщик |
 
 ## Разработка

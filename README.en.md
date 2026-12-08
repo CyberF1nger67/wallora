@@ -89,7 +89,7 @@ To check your selection without installing anything: `./install.sh --components 
 
 If the packages are already installed: `./install.sh --no-deps --render-scale 0.75`.
 
-The installer in the project root is the main one. It installs system packages, applies patches from `patches/`, builds the engine, lets you choose the windows, and then runs the wrapper stage itself. `wallora/scripts/install.sh` is the internal wrapper and systemd service stage. Run it directly only to reinstall the service or the wrapper, for example `./wallora/scripts/install.sh --skip-engine`.
+The installer in the project root is the main one. It installs system packages, builds the engine, lets you choose the windows, and then runs the wrapper stage itself. `wallora/scripts/install.sh` is the internal wrapper and systemd service stage. Run it directly only to reinstall the service or the wrapper, for example `./wallora/scripts/install.sh --skip-engine`.
 
 ### System packages (Fedora)
 
@@ -114,8 +114,6 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 Internet access is required: CMake downloads CEF (about 1 GB) on the first run.
 
 ```bash
-cd wallora
-./patches/apply.sh
 cd engine-src
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build -j$(nproc)
@@ -165,11 +163,9 @@ Restart the wallpapers after changing it.
 
 Set `"render_scale": 1.0` in the config. To restore the old engine, copy it back from `~/wallora-engine-backup`.
 
-### Patches
+### Engine patch
 
-Everything in `patches/*.patch` is applied to the sources automatically: `./install.sh` calls `patches/apply.sh` itself before building the engine. Patches are looked up in `engine-src` or `wallora`; ones that are already applied are skipped, so running the installer again is safe. If a patch does not fit (the sources were edited by hand), the installation stops with a message.
-
-To apply them manually: `./patches/apply.sh`.
+The `--render-scale` flag is a commit in the `engine-src` history on top of upstream. Installing and building do not apply anything to the sources.
 
 ### GTK 4 picker on Wayland
 
@@ -238,7 +234,7 @@ The config file is `~/.config/wallora/config.json` (respecting `XDG_CONFIG_HOME`
 ```
 
 - **The daemon** keeps one render process per monitor, restarts crashed ones, and tracks monitor hotplug and fullscreen windows.
-- **The engine** is [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine), vendored in `engine-src/` at commit `a0ddce5`. The local change (the `--render-scale` flag) lives in `patches/` and is applied by `patches/apply.sh`, which the installer calls. `engine-src/` itself stays a clean upstream copy.
+- **The engine** is [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine), vendored in `engine-src/` at commit `a0ddce5`. The local change (the `--render-scale` flag) is already in `engine-src/` as a separate commit on top of upstream.
 - **The protocol** between the CLI, the windows, and the daemon is defined by one table in `protocol.py`. Settings are defined by one registry in `options.py`, so adding a setting is one line.
 
 ## Repository layout
@@ -251,7 +247,6 @@ The config file is `~/.config/wallora/config.json` (respecting `XDG_CONFIG_HOME`
 | `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | GNOME extension for desktop icons |
 | `engine-src/` | vendored linux-wallpaperengine |
-| `patches/` | local patches for the engine |
 | `install.sh` | installer |
 
 ## Development

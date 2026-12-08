@@ -5,7 +5,9 @@
 
 #define STB_IMAGE_IMPLEMENTATION
 #include "RenderContext.h"
+#include "TextureQuality.h"
 
+#include <algorithm>
 #include <stb_image.h>
 
 using namespace WallpaperEngine::Render;
@@ -51,8 +53,15 @@ CTexture::CTexture (RenderContext& context, TextureUniquePtr header) :
 	this->setupOpenGLParameters (index);
 
 	int level = 0;
+	const int skip = std::clamp (textureSkipMips (), 0, std::max (0, static_cast<int> (mipmaps.size ()) - 1));
 
 	for (const auto& mipmap : mipmaps) {
+	    if (level < skip) {
+		// --texture-quality: this level stays in system memory, only smaller levels go to the GPU
+		level++;
+		continue;
+	    }
+
 	    stbi_uc* handle = nullptr;
 	    const void* dataptr = mipmap->uncompressedData.get ();
 	    int width = mipmap->width;
@@ -82,14 +91,14 @@ CTexture::CTexture (RenderContext& context, TextureUniquePtr header) :
 		case GL_RG8:
 		case GL_R8:
 		    glTexImage2D (
-			GL_TEXTURE_2D, level, internalFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, dataptr
+			GL_TEXTURE_2D, level - skip, internalFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, dataptr
 		    );
 		    break;
 		case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
 		case GL_COMPRESSED_RGBA_S3TC_DXT3_EXT:
 		case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
 		    glCompressedTexImage2D (
-			GL_TEXTURE_2D, level, internalFormat, width, height, 0, bufferSize, dataptr
+			GL_TEXTURE_2D, level - skip, internalFormat, width, height, 0, bufferSize, dataptr
 		    );
 		    break;
 		default:
@@ -170,8 +179,11 @@ void CTexture::setupOpenGLParameters (const uint32_t textureID) const {
     glBindTexture (GL_TEXTURE_2D, this->m_textureID[textureID]);
 
     // set mipmap levels
+    const int levels = static_cast<int> (this->m_header->images[textureID].size ());
+    const int skip = std::clamp (textureSkipMips (), 0, std::max (0, levels - 1));
+
     glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, this->m_header->images[textureID].size () - 1);
+    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, levels - 1 - skip);
 
     // setup texture wrapping and filtering
     if (this->m_header->flags & TextureFlags_ClampUVs) {
@@ -182,7 +194,11 @@ void CTexture::setupOpenGLParameters (const uint32_t textureID) const {
 	glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     }
 
-    if (this->m_header->flags & TextureFlags_NoInterpolation) {
+    const TextureFilterMode filter = textureFilterMode ();
+    const bool nearest = filter == TextureFilterMode::Nearest
+			 || (filter == TextureFilterMode::Default && (this->m_header->flags & TextureFlags_NoInterpolation));
+
+    if (nearest) {
 	glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST_MIPMAP_NEAREST);
     } else {
@@ -190,7 +206,8 @@ void CTexture::setupOpenGLParameters (const uint32_t textureID) const {
 	glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     }
 
-    glTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, 8.0f);
+    // anisotropic filtering is the costliest part of texture sampling; 1.0 turns it off
+    glTexParameterf (GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY, filter == TextureFilterMode::Default ? 8.0f : 1.0f);
 }
 
 GLuint CTexture::getTextureID (const uint32_t imageIndex) const {
