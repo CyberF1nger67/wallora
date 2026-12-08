@@ -6,6 +6,20 @@
 
 English version: [README.en.md](README.en.md).
 
+## О проекте
+
+`wpe-render-scale` — это набор инструментов, который позволяет использовать библиотеку Wallpaper Engine из Steam на Linux. Проект состоит из трёх частей:
+
+- **Пакет `wallora`** (Python 3.10+) — демон, CLI и окно выбора. Демон держит по одному процессу рендера на монитор; CLI и окна управляют им через локальный сокет с JSON-протоколом.
+- **Движок `linux-wallpaperengine`** — вендорная копия upstream-проекта с локальным патчем `--render-scale`. Именно он рисует обои.
+- **Окно выбора на GTK 4** — сетка обоев, магазин Workshop, свойства и общие настройки.
+
+Проект рассчитан на личное использование на рабочем столе Linux. Он не распространяет обои и не обходит лицензию: библиотека берётся из вашего аккаунта Steam, а для обоев из Workshop нужна лицензия Wallpaper Engine.
+
+**Что нужно:** Linux с Wayland (layer-shell, GNOME через XWayland) или X11, Steam, лицензия Wallpaper Engine, Python 3.10+. Для окна выбора нужен GTK 4 с PyGObject. Сборка движка занимает 10–30 минут и около 1 ГБ на CEF.
+
+**Статус:** проект в активной разработке. Работают библиотека, несколько мониторов, пресеты и масштаб рендера. Значки KDE поверх обоев и часть функций движка остаются экспериментальными или не поддерживаются.
+
 ---
 
 ## Что умеет
@@ -16,8 +30,8 @@ English version: [README.en.md](README.en.md).
 - **Экономия ресурсов.** Пауза при полноэкранном окне, блокировке экрана, простое, работе от батареи или открытом окне. Регулируются частота кадров, масштаб рендера и качество текстур.
 - **Пресеты** `performance`, `balanced` и `quality` одной командой.
 - **Масштаб рендера** от 0.25 до 1.0: меньше видеопамяти и нагрузки ценой чёткости.
-- **Своя команда для Workshop.** `wpe-linux get` открывает обои в Steam для подписки и загрузки.
-- **Диагностика.** `wpe-linux doctor` проверяет окружение и подсказывает, что не так.
+- **Своя команда для Workshop.** `wallora get` открывает обои в Steam для подписки и загрузки.
+- **Диагностика.** `wallora doctor` проверяет окружение и подсказывает, что не так.
 
 ## Поддерживаемые окружения
 
@@ -28,17 +42,17 @@ English version: [README.en.md](README.en.md).
 | GNOME (Wayland) | XWayland: окно рендера превращается в фоновое через `wpe-x11-helper`; значки рабочего стола — через расширение Desktop Icons NG |
 | X11 | рендер рисует прямо в корневое окно |
 
-Основная платформа для сборки движка — Fedora: пакеты для сборки подбираются только под dnf. На Debian и Ubuntu установщик ставит остальные пакеты (GTK 4, Python), но сборку движка надо подготовить вручную, см. [INSTALL.md](INSTALL.md).
+Основная платформа для сборки движка — Fedora: пакеты для сборки подбираются только под dnf. На Debian и Ubuntu установщик ставит остальные пакеты (GTK 4, Python), но сборку движка надо подготовить вручную, см. раздел [Установка](#установка).
 
 ## Быстрый старт
 
-Самый короткий путь — один скрипт:
+Самый короткий путь — один скрипт из корня проекта:
 
 ```bash
 ./install.sh --render-scale 0.75 --start
 ```
 
-Скрипт спрашивает, какие компоненты поставить, ставит системные пакеты (`dnf` или `apt`), собирает движок, устанавливает обёртку `wpe-linux`, пишет настройки и при `--start` запускает фоновый процесс.
+Скрипт спрашивает, какие компоненты поставить, ставит системные пакеты (`dnf` или `apt`), собирает движок, устанавливает обёртку `wallora`, пишет настройки и при `--start` запускает фоновый процесс.
 
 Без вопросов:
 
@@ -48,36 +62,151 @@ English version: [README.en.md](README.en.md).
 ./install.sh --components gtk --dry-run   # посмотреть, ничего не ставя
 ```
 
-Подробная пошаговая установка, ручная сборка и устранение неполадок описаны в [INSTALL.md](INSTALL.md).
+## Установка
+
+### Выбор компонентов
+
+Обёртка `wallora` ставится всегда. Остальное выбирается:
+
+| Компонент | Что ставит |
+|---|---|
+| `engine` | сборка движка `linux-wallpaperengine` из `engine-src` (нужен для показа обоев; CEF ~1 ГБ, 10–30 минут; пакеты для сборки — только Fedora) |
+| `gtk` | окно выбора на GTK 4 (основное, нативно на Wayland): `gtk4`, `python3-gobject` / `gir1.2-gtk-4.0`, `python3-gi` |
+
+В меню номера через пробел переключают пункт, Enter — продолжить, `a` — все, `n` — ничего.
+
+Без вопросов:
+
+```bash
+./install.sh --yes                       # значения по умолчанию
+./install.sh --components all            # всё
+./install.sh --components gtk            # только окно GTK 4 (движок, если уже есть, не трогается)
+./install.sh --components gtk,engine     # несколько компонентов
+./install.sh --components none           # только обёртка
+```
+
+Проверить выбор, ничего не ставя: `./install.sh --components gtk --dry-run`.
+
+Если пакеты уже стоят: `./install.sh --no-deps --render-scale 0.75`.
+
+Установщик в корне проекта — основной. Он ставит системные пакеты, применяет патчи из `patches/`, собирает движок, выбирает окна и затем сам вызывает этап обёртки. Файл `wallora/scripts/install.sh` — внутренний этап обёртки и службы systemd. Напрямую он нужен только для переустановки службы или обёртки, например `./wallora/scripts/install.sh --skip-engine`.
+
+### Системные пакеты (Fedora)
+
+```bash
+sudo dnf install -y cmake gcc gcc-c++ make pkgconf-pkg-config git which \
+  alsa-lib-devel dbus-devel ffmpeg-free-devel fftw-devel freeglut-devel freetype-devel \
+  glew-devel glfw-devel glm-devel gmp-devel gtk3 libX11-devel libXcursor-devel libXext-devel \
+  libXi-devel libXinerama-devel libXrandr-devel libXScrnSaver-devel libXxf86vm-devel \
+  libdrm-devel lz4-devel mesa-libEGL-devel mesa-libGL-devel mesa-libgbm-devel nspr nss \
+  pulseaudio-libs-devel SDL2-devel wayland-devel wayland-protocols-devel zlib-ng-compat-devel
+```
+
+Для mpv и libavcodec с декодерами H.264/HEVC нужен RPM Fusion:
+
+```bash
+sudo dnf install -y "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm"
+sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
+```
+
+### Сборка движка вручную
+
+Нужен интернет: CMake при первом запуске скачает CEF (около 1 ГБ).
+
+```bash
+cd wpe
+./patches/apply.sh
+cd engine-src
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build -j$(nproc)
+```
+
+Готовый бинарник: `build/output/linux-wallpaperengine`.
+
+Если сборка упала в `src/WallpaperEngine/Render/RenderContext.cpp` или `src/WallpaperEngine/Application/WallpaperApplication.cpp`, см. раздел [Известные ограничения](#известные-ограничения).
+
+### Установка движка вручную
+
+Ровно то же, что делает установщик проекта:
+
+```bash
+PREFIX=~/.local/opt/wallora/engine
+mkdir -p "$PREFIX"
+cp -a engine-src/build/output/. "$PREFIX/"
+cp -a engine-src/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
+chmod +x "$PREFIX/linux-wallpaperengine"
+```
+
+Чтобы сохранить старую версию перед этим: `cp -a ~/.local/opt/wallora/engine ~/wpe-engine-backup`.
+
+### Обёртка
+
+Обёртка `wallora` уже входит в проект (папка `wallora/`), отдельных действий не требуется.
+
+### Включить render_scale
+
+В `~/.config/wallora/config.json`, в блок `engine`:
+
+```json
+"render_scale": 0.75
+```
+
+Диапазон 0.25–1.0. По умолчанию 1.0. Разово: `WPE_RENDER_SCALE=0.75` или флаг `--render-scale 0.75`.
+
+После изменения перезапустите обои.
+
+### Проверка
+
+- В логе при старте: `render size 1440x810 (scale 0.75) for <монитор>` (на FullHD).
+- VRAM: `nvidia-smi --query-gpu=memory.used --format=csv -l 2` (NVIDIA) или `radeontop` (AMD). Сравните 1.0 и 0.75.
+- Картинка: мелкий текст станет мягче, видео меняется слабо. Мышь и span работают как раньше.
+
+### Откат
+
+Укажите `"render_scale": 1.0` в конфиге. Старый движок можно вернуть из `~/wpe-engine-backup`.
+
+### Патчи
+
+Всё, что лежит в `patches/*.patch`, применяется к исходникам автоматически: `./install.sh` сам вызывает `patches/apply.sh` до сборки движка. Патч ищется в `engine-src` или `wallora`, уже применённые пропускаются, так что повторный запуск безопасен. Если патч не подходит (исходники правили вручную), установка остановится с сообщением.
+
+Применить вручную: `./patches/apply.sh`.
+
+### Окно выбора на Wayland (GTK 4)
+
+Окно на GTK 4 работает нативно на Wayland, без XWayland, и открывается по умолчанию. Магазин Workshop, свойства обоев, настройки, предпросмотр и «Скачать по ссылке» есть в GTK-версии.
+
+Зависимости: Fedora — `sudo dnf install gtk4 python3-gobject`; Debian/Ubuntu — `sudo apt install gir1.2-gtk-4.0 python3-gi`.
+
+Окно выбора — только GTK 4. Если PyGObject или дисплей недоступны, `wallora picker` выводит причину и завершается с ошибкой. Старое значение `ui.picker = "tk"` в конфиге игнорируется и заменяется на `auto`.
 
 ## Использование
 
 Открыть окно выбора обоев:
 
 ```bash
-wpe-linux picker
+wallora picker
 ```
 
 Основные команды:
 
 ```bash
-wpe-linux list                  # обои из Steam и Workshop
-wpe-linux displays              # подключённые мониторы
-wpe-linux apply <обои> --display DP-1
-wpe-linux auto                  # случайные обои на каждом мониторе
-wpe-linux preset balanced       # performance | balanced | quality
-wpe-linux fps 30
-wpe-linux set render_scale 0.75
-wpe-linux pause / resume
-wpe-linux status
-wpe-linux doctor
+wallora list                  # обои из Steam и Workshop
+wallora displays              # подключённые мониторы
+wallora apply <обои> --display DP-1
+wallora auto                  # случайные обои на каждом мониторе
+wallora preset balanced       # performance | balanced | quality
+wallora fps 30
+wallora set render_scale 0.75
+wallora pause / resume
+wallora status
+wallora doctor
 ```
 
-Полный список команд: `wpe-linux --help`.
+Полный список команд: `wallora --help`.
 
 ## Настройки
 
-Большинство настроек можно менять глобально (`wpe-linux set <имя> <значение>`) или для одного монитора. Основные:
+Большинство настроек можно менять глобально (`wallora set <имя> <значение>`) или для одного монитора. Основные:
 
 | Настройка | Что делает |
 |---|---|
@@ -91,12 +220,12 @@ wpe-linux doctor
 | `volume`, `muted`, `audio_reactive` | звук обоев |
 | `backend`, `layer` | бэкенд отображения, выбирается автоматически |
 
-Конфиг лежит в `~/.config/wpe-linux/config.json` (с учётом `XDG_CONFIG_HOME`) и создаётся при первом запуске. Состояние — в `~/.local/state/wpe-linux`, кэш — в `~/.cache/wpe-linux`.
+Конфиг лежит в `~/.config/wallora/config.json` (с учётом `XDG_CONFIG_HOME`) и создаётся при первом запуске. Состояние — в `~/.local/state/wallora`, кэш — в `~/.cache/wallora`.
 
 ## Как устроено
 
 ```
- CLI (wpe-linux) ──┐
+ CLI (wallora) ──┐
  GTK-окно выбора ──┼──► control socket (JSON) ──► демон
  расширения GNOME ─┘                               │
                        ┌───────────────────────────┼───────────────┐
@@ -116,11 +245,11 @@ wpe-linux doctor
 
 | Путь | Что внутри |
 |---|---|
-| `wpe-linux/src/wpe_linux/` | Python-пакет: демон, CLI, GTK-окна, движок, бэкенды |
-| `wpe-linux/tests/` | тесты (`unittest`) |
-| `wpe-linux/scripts/` | сборка движка, установка службы, запуск тестов |
-| `wpe-linux/native/` | `wpe-x11-helper` (C) |
-| `wpe-linux/gnome_extension/` | расширение GNOME для значков рабочего стола |
+| `wallora/src/wallora/` | Python-пакет: демон, CLI, GTK-окна, движок, бэкенды |
+| `wallora/tests/` | тесты (`unittest`) |
+| `wallora/scripts/` | сборка движка, установка службы, запуск тестов |
+| `wallora/native/` | `wpe-x11-helper` (C) |
+| `wallora/gnome_extension/` | расширение GNOME для значков рабочего стола |
 | `engine-src/` | вендорный движок linux-wallpaperengine |
 | `patches/` | локальные патчи движка |
 | `install.sh` | установщик |
@@ -130,23 +259,40 @@ wpe-linux doctor
 Быстрые тесты (без GTK и дисплея):
 
 ```bash
-wpe-linux/scripts/test.sh
+wallora/scripts/test.sh
 ```
 
 GUI-тесты GTK 4 под Xvfb:
 
 ```bash
-wpe-linux/scripts/test.sh gui
+wallora/scripts/test.sh gui
 ```
 
-Линтер и CI: `.github/workflows/ci.yml`. CI проверяет тесты, синтаксис shell-скриптов и что патч движка накладывается на чистый `engine-src`.
+Все тесты вместе: `wallora/scripts/test.sh all`.
+
+`test.sh` запускает каждый модуль тестов в отдельном процессе с жёстким таймаутом (`timeout -s KILL`), чтобы зависший тест не блокировал прогон. GUI-тесты нуждаются в `gir1.2-gtk-4.0`, `python3-gi` и `xvfb`; без `xvfb-run` они пропускаются с сообщением.
+
+Линтер и CI: `.github/workflows/ci.yml`. CI проверяет тесты, синтаксис shell-скриптов и что патч движка накладывается на чистый `engine-src`. Автоматически проверяется только выбор пакетов в `--dry-run`.
+
+### Ручная проверка перед релизом (Fedora, dnf)
+
+1. `./install.sh --yes --components all` без ошибок, пакеты ставятся через dnf.
+2. `wallora status` показывает демон и движок.
+3. `wallora picker` открывает окно GTK 4 на Wayland.
+4. Применить обои из библиотеки, перезагрузить систему: обои восстанавливаются через systemd.
+5. `./install.sh --components none` не трогает движок и окна.
+
+## Исходники движка
+
+`engine-src/` вендорен: сборка работает офлайн. Базовый коммит upstream и порядок обновления записаны в `engine-src/VENDORED.md`. Папка занимает несколько десятков мегабайт в git; `git gc` уменьшает `.git`, но сами исходники остаются.
 
 ## Известные ограничения
 
 - Сборка движка требует CEF (около 1 ГБ) и занимает 10–30 минут. Нужен интернет.
 - Некоторые обои используют функции, которые движок ещё не поддерживает. Такие обои помечаются как неподдерживаемые.
 - Значки KDE поверх обоев — экспериментальная функция.
+- Файлы `RenderContext.cpp` и `WallpaperApplication.cpp` в среде разработки не компилировались (нет CEF). Если сборка упала на них, пришлите текст ошибки: это первые места, где возможна поправка.
 
 ## Лицензия
 
-GPL-3.0-or-later, см. [LICENSE](wpe-linux/LICENSE). Движок `linux-wallpaperengine` распространяется по своей лицензии, см. `engine-src/LICENSE`.
+GPL-3.0-or-later, см. [LICENSE](wallora/LICENSE). Движок `linux-wallpaperengine` распространяется по своей лицензии, см. `engine-src/LICENSE`.
