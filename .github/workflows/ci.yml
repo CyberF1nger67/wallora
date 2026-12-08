@@ -44,4 +44,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: dnf -y install python3 bash git
-      - run: WPE_PKG_FAMILY=dnf python3 -m unittest discover -s wallora/tests -p test_install_selection.py -t wallora
+      - run: cd wallora && WPE_PKG_FAMILY=dnf PYTHONPATH=src python3 -m unittest discover -s tests -p test_install_selection.py
