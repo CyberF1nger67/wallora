@@ -34,7 +34,7 @@ class EngineSpecTests(unittest.TestCase):
         self.binary.chmod(0o755)
         self.assets = self.root / "assets"
         (self.assets / "shaders").mkdir(parents=True)
-        self.helper = self.root / "wpe-x11-helper"
+        self.helper = self.root / "wallora-x11-helper"
         self.helper.write_bytes(b"#!/bin/sh\n")
         self.helper.chmod(0o755)
         self.project = self.root / "project"

@@ -104,7 +104,7 @@ class ControlServer:
         except OSError:
             pass
         self._server = server
-        self._thread = threading.Thread(target=server.serve_forever, name="wpe-ipc", daemon=True)
+        self._thread = threading.Thread(target=server.serve_forever, name="wallora-ipc", daemon=True)
         self._thread.start()
 
     def stop(self) -> None:

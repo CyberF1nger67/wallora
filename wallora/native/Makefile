@@ -1,7 +1,7 @@
 # Build the small X11 helper used by the GNOME backend and the KDE
 # desktop-window fallback.
 #
-#   make            build ./wpe-x11-helper
+#   make            build ./wallora-x11-helper
 #   make install    install to ~/.local/bin
 #   make clean
 
@@ -21,13 +21,13 @@ PREFIX ?= $(HOME)/.local
 
 .PHONY: all install clean
 
-all: wpe-x11-helper
+all: wallora-x11-helper
 
-wpe-x11-helper: wpe-x11-helper.c
+wallora-x11-helper: wallora-x11-helper.c
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -o $@ $< $(X11_LIBS)
 
-install: wpe-x11-helper
-	install -Dm755 wpe-x11-helper "$(DESTDIR)$(PREFIX)/bin/wpe-x11-helper"
+install: wallora-x11-helper
+	install -Dm755 wallora-x11-helper "$(DESTDIR)$(PREFIX)/bin/wallora-x11-helper"
 
 clean:
-	rm -f wpe-x11-helper
+	rm -f wallora-x11-helper

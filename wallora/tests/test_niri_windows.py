@@ -22,7 +22,7 @@ class NiriWindowLevelsTests(unittest.TestCase):
         self.assertEqual(result, {"DP-1": "none", "HDMI-A-1": "none"})
 
     def test_own_engine_window_is_ignored(self):
-        windows = json.dumps([{"id": 12, "workspace_id": 1, "app_id": "wpe-x11-helper", "title": ""}])
+        windows = json.dumps([{"id": 12, "workspace_id": 1, "app_id": "wallora-x11-helper", "title": ""}])
         result = niri_window_levels(WORKSPACES, windows, ["DP-1", "HDMI-A-1"])
         self.assertEqual(result["DP-1"], "none")
 

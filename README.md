@@ -1,4 +1,4 @@
-# wpe-render-scale
+# wallora
 
 **Живые обои Wallpaper Engine на Linux:** берём вашу библиотеку из Steam и Workshop, показываем её на рабочем столе и управляем всем из терминала или графического окна.
 
@@ -8,7 +8,7 @@ English version: [README.en.md](README.en.md).
 
 ## О проекте
 
-`wpe-render-scale` — это набор инструментов, который позволяет использовать библиотеку Wallpaper Engine из Steam на Linux. Проект состоит из трёх частей:
+`wallora` — это набор инструментов, который позволяет использовать библиотеку Wallpaper Engine из Steam на Linux. Проект состоит из трёх частей:
 
 - **Пакет `wallora`** (Python 3.10+) — демон, CLI и окно выбора. Демон держит по одному процессу рендера на монитор; CLI и окна управляют им через локальный сокет с JSON-протоколом.
 - **Движок `linux-wallpaperengine`** — вендорная копия upstream-проекта с локальным патчем `--render-scale`. Именно он рисует обои.
@@ -39,7 +39,7 @@ English version: [README.en.md](README.en.md).
 |---|---|
 | KDE Plasma (Wayland) | нативный слой Wayland (`layer-shell`), значки KDE поверх обоев — экспериментально |
 | Niri и wlroots-композиторы | нативный слой Wayland (`layer-shell`) |
-| GNOME (Wayland) | XWayland: окно рендера превращается в фоновое через `wpe-x11-helper`; значки рабочего стола — через расширение Desktop Icons NG |
+| GNOME (Wayland) | XWayland: окно рендера превращается в фоновое через `wallora-x11-helper`; значки рабочего стола — через расширение Desktop Icons NG |
 | X11 | рендер рисует прямо в корневое окно |
 
 Основная платформа для сборки движка — Fedora: пакеты для сборки подбираются только под dnf. На Debian и Ubuntu установщик ставит остальные пакеты (GTK 4, Python), но сборку движка надо подготовить вручную, см. раздел [Установка](#установка).
@@ -114,7 +114,7 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 Нужен интернет: CMake при первом запуске скачает CEF (около 1 ГБ).
 
 ```bash
-cd wpe
+cd wallora
 ./patches/apply.sh
 cd engine-src
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
@@ -137,7 +137,7 @@ cp -a engine-src/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
 chmod +x "$PREFIX/linux-wallpaperengine"
 ```
 
-Чтобы сохранить старую версию перед этим: `cp -a ~/.local/opt/wallora/engine ~/wpe-engine-backup`.
+Чтобы сохранить старую версию перед этим: `cp -a ~/.local/opt/wallora/engine ~/wallora-engine-backup`.
 
 ### Обёртка
 
@@ -163,7 +163,7 @@ chmod +x "$PREFIX/linux-wallpaperengine"
 
 ### Откат
 
-Укажите `"render_scale": 1.0` в конфиге. Старый движок можно вернуть из `~/wpe-engine-backup`.
+Укажите `"render_scale": 1.0` в конфиге. Старый движок можно вернуть из `~/wallora-engine-backup`.
 
 ### Патчи
 
@@ -248,7 +248,7 @@ wallora doctor
 | `wallora/src/wallora/` | Python-пакет: демон, CLI, GTK-окна, движок, бэкенды |
 | `wallora/tests/` | тесты (`unittest`) |
 | `wallora/scripts/` | сборка движка, установка службы, запуск тестов |
-| `wallora/native/` | `wpe-x11-helper` (C) |
+| `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | расширение GNOME для значков рабочего стола |
 | `engine-src/` | вендорный движок linux-wallpaperengine |
 | `patches/` | локальные патчи движка |

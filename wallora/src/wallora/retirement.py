@@ -36,7 +36,7 @@ class RetirementMixin:
         worker = self.__dict__.get("_retire_thread")
         if worker is not None and worker.is_alive():
             return
-        worker = threading.Thread(target=self._retire_loop, name="wpe-retire", daemon=True)
+        worker = threading.Thread(target=self._retire_loop, name="wallora-retire", daemon=True)
         self._retire_thread = worker
         worker.start()
 

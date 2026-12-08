@@ -9,7 +9,7 @@ venv/
 
 # Renderer build (cloned/built by scripts/build-engine.sh)
 vendor/
-native/wpe-x11-helper
+native/wallora-x11-helper
 
 # Local configuration and runtime data (never commit these)
 config.json

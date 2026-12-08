@@ -102,13 +102,13 @@ def find_engine_binary(explicit: str | None = None) -> Path | None:
 def helper_candidates() -> list[Path]:
     root = _project_root()
     result = [
-        Path.home() / ".local/bin/wpe-x11-helper",
-        DATA_DIR / "wpe-x11-helper",
+        Path.home() / ".local/bin/wallora-x11-helper",
+        DATA_DIR / "wallora-x11-helper",
         # Older builds used this name.
-        Path.home() / ".local/bin/wpe-gnome-helper",
+        Path.home() / ".local/bin/wallora-gnome-helper",
     ]
     if root:
-        result.extend([root / "native/wpe-x11-helper", root / "build/wpe-x11-helper"])
+        result.extend([root / "native/wallora-x11-helper", root / "build/wallora-x11-helper"])
     return result
 
 

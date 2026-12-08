@@ -417,7 +417,7 @@ def niri_window_levels(
     Only the workspace shown on each output counts.  A window is fullscreen
     when Niri says so (``is_fullscreen``) or when its size equals the output's
     logical size; a maximised-to-gaps window is an ordinary window.  Our own
-    engine windows (titles or app ids containing "wpe") are ignored so the
+    engine windows (titles or app ids containing "wallora" or "wpe") are ignored so the
     wallpaper never pauses itself.
     """
     try:
@@ -449,7 +449,7 @@ def niri_window_levels(
         if output is None:
             continue
         label = f"{win.get('app_id') or ''} {win.get('title') or ''}".lower()
-        if "wpe" in label:
+        if "wpe" in label or "wallora" in label:
             continue
         if win.get("is_fullscreen") or _fills_output(win, logical.get(output)):
             levels[output] = "fullscreen"

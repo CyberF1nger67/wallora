@@ -1,4 +1,4 @@
-# wpe-render-scale
+# wallora
 
 **Wallpaper Engine live wallpapers on Linux.** Take your library from Steam and the Workshop, show it on your desktop, and control everything from the terminal or a graphical picker.
 
@@ -8,7 +8,7 @@ This project is not affiliated with Valve, Steam, or Wallpaper Engine. You need 
 
 ## About the project
 
-`wpe-render-scale` is a set of tools that lets you use your Steam Wallpaper Engine library on Linux. The project has three parts:
+`wallora` is a set of tools that lets you use your Steam Wallpaper Engine library on Linux. The project has three parts:
 
 - **The `wallora` package** (Python 3.10+): the daemon, the CLI, and the picker. The daemon keeps one render process per monitor; the CLI and the windows control it over a local socket with a JSON protocol.
 - **The `linux-wallpaperengine` engine**: a vendored copy of the upstream project with a local `--render-scale` patch. It is the part that actually draws the wallpapers.
@@ -39,7 +39,7 @@ The project is meant for personal use on a Linux desktop. It does not distribute
 |---|---|
 | KDE Plasma (Wayland) | native Wayland layer surfaces (`layer-shell`); KDE desktop icons over the wallpaper are experimental |
 | Niri and wlroots compositors | native Wayland layer surfaces (`layer-shell`) |
-| GNOME (Wayland) | XWayland: the render window is turned into a background window by `wpe-x11-helper`; desktop icons come from the Desktop Icons NG extension |
+| GNOME (Wayland) | XWayland: the render window is turned into a background window by `wallora-x11-helper`; desktop icons come from the Desktop Icons NG extension |
 | X11 | the renderer paints directly onto the root window |
 
 The main build target is Fedora: engine build dependencies are only mapped for dnf. The installer sets up the other packages on Debian and Ubuntu (GTK 4, Python), but the engine build there has to be prepared by hand, see [Installation](#installation).
@@ -114,7 +114,7 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 Internet access is required: CMake downloads CEF (about 1 GB) on the first run.
 
 ```bash
-cd wpe
+cd wallora
 ./patches/apply.sh
 cd engine-src
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
@@ -137,7 +137,7 @@ cp -a engine-src/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
 chmod +x "$PREFIX/linux-wallpaperengine"
 ```
 
-To keep the previous version first: `cp -a ~/.local/opt/wallora/engine ~/wpe-engine-backup`.
+To keep the previous version first: `cp -a ~/.local/opt/wallora/engine ~/wallora-engine-backup`.
 
 ### Wrapper
 
@@ -163,7 +163,7 @@ Restart the wallpapers after changing it.
 
 ### Rollback
 
-Set `"render_scale": 1.0` in the config. To restore the old engine, copy it back from `~/wpe-engine-backup`.
+Set `"render_scale": 1.0` in the config. To restore the old engine, copy it back from `~/wallora-engine-backup`.
 
 ### Patches
 
@@ -248,7 +248,7 @@ The config file is `~/.config/wallora/config.json` (respecting `XDG_CONFIG_HOME`
 | `wallora/src/wallora/` | Python package: daemon, CLI, GTK windows, engine, backends |
 | `wallora/tests/` | tests (`unittest`) |
 | `wallora/scripts/` | engine build, service install, test runner |
-| `wallora/native/` | `wpe-x11-helper` (C) |
+| `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | GNOME extension for desktop icons |
 | `engine-src/` | vendored linux-wallpaperengine |
 | `patches/` | local patches for the engine |

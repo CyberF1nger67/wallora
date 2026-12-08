@@ -312,7 +312,7 @@ class KWinBridge:
         # Never let a snapshot from a crashed daemon look current.
         foreground.clear_state("kwin")
         self._thread = threading.Thread(
-            target=self._serve, name="wpe-kwin-bridge", daemon=True
+            target=self._serve, name="wallora-kwin-bridge", daemon=True
         )
         self._thread.start()
         if not self._ready.wait(timeout=3.0):

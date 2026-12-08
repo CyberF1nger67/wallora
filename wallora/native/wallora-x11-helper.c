@@ -1,5 +1,5 @@
 /*
- * wpe-x11-helper - turn a renderer window into a click-through desktop window.
+ * wallora-x11-helper - turn a renderer window into a click-through desktop window.
  *
  * Wallpaper Engine renderer (linux-wallpaperengine) creates a normal GLFW
  * window under XWayland when it cannot use wlr-layer-shell directly (GNOME),

@@ -65,7 +65,7 @@ class NiriWatcherTests(unittest.TestCase):
         watcher._connected = True
         watcher.handle_event({"WorkspacesChanged": {"workspaces": [ws(1, "DP-1", True)]}})
         watcher.handle_event({"WindowsChanged": {"windows": [
-            {"id": 3, "workspace_id": 1, "app_id": "wpe-x11-helper", "title": ""}]}})
+            {"id": 3, "workspace_id": 1, "app_id": "wallora-x11-helper", "title": ""}]}})
         self.assertEqual(watcher.levels(["DP-1"]), {"DP-1": "none"})
 
     def test_changes_call_callback_and_unknown_events_do_not(self):

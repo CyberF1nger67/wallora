@@ -19,7 +19,7 @@ Backends
 
 ``x11-desktop``
     XWayland: the renderer creates an ordinary window which
-    ``wpe-x11-helper`` turns into a click-through desktop window.  Used on
+    ``wallora-x11-helper`` turns into a click-through desktop window.  Used on
     GNOME, where Mutter does not implement ``wlr-layer-shell``.
 
 ``x11-root``
@@ -349,7 +349,7 @@ def build_spec(
         if helper is None:
             raise EngineError(
                 "The X11 desktop helper is not built. Run ./install.sh "
-                "(it compiles native/wpe-x11-helper.c)."
+                "(it compiles native/wallora-x11-helper.c)."
             )
         helper_command = [
             str(helper),

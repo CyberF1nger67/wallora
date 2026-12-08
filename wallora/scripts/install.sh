@@ -83,7 +83,7 @@ if [[ "$UNINSTALL" == "1" ]]; then
     say "Stopping and disabling the user service"
     systemctl --user stop wallora.service 2>/dev/null || true
     systemctl --user disable wallora.service 2>/dev/null || true
-    rm -f "$UNIT" "$PREFIX/bin/wallora" "$PREFIX/bin/wpe-x11-helper"
+    rm -f "$UNIT" "$PREFIX/bin/wallora" "$PREFIX/bin/wallora-x11-helper"
     systemctl --user daemon-reload 2>/dev/null || true
     rm -rf "$DATA_DIR" "$EXT_DIR"
     if [[ "$PURGE" == "1" ]]; then
@@ -257,7 +257,7 @@ named_pids() {
 stop_everything() {
     systemctl --user stop wallora.service 2>/dev/null || true
     local pids
-    pids="$( { wallora_pids; named_pids linux-wallpaperengine; named_pids wpe-x11-helper; } | sort -u || true )"
+    pids="$( { wallora_pids; named_pids linux-wallpaperengine; named_pids wallora-x11-helper; } | sort -u || true )"
     [[ -n "$pids" ]] || return 0
     say "Останавливаю запущенное от wallora (демон, рендереры, окна выбора): $(echo $pids)"
     kill -TERM $pids 2>/dev/null || true
@@ -323,7 +323,7 @@ command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$
 # ---------------------------------------------------------------------------
 # X11 helper
 
-HELPER="$ROOT/native/wpe-x11-helper"
+HELPER="$ROOT/native/wallora-x11-helper"
 if [[ ! -x "$HELPER" ]]; then
     if have make && have cc; then
         say "Building the XWayland desktop helper"
@@ -331,10 +331,10 @@ if [[ ! -x "$HELPER" ]]; then
     fi
 fi
 if [[ -x "$HELPER" ]]; then
-    install -Dm755 "$HELPER" "$PREFIX/bin/wpe-x11-helper"
-    say "XWayland helper: $PREFIX/bin/wpe-x11-helper"
+    install -Dm755 "$HELPER" "$PREFIX/bin/wallora-x11-helper"
+    say "XWayland helper: $PREFIX/bin/wallora-x11-helper"
 else
-    warn "Could not build wpe-x11-helper (missing libX11/libXfixes headers)."
+    warn "Could not build wallora-x11-helper (missing libX11/libXfixes headers)."
     warn "GNOME and the KDE desktop-window fallback need it."
 fi
 
@@ -343,7 +343,7 @@ fi
 
 say "Installing systemd user service"
 mkdir -p "$UNIT_DIR"
-sed "s|@WPE_BIN@|$PREFIX/bin/wallora|g" \
+sed "s|@WALLORA_BIN@|$PREFIX/bin/wallora|g" \
     "$ROOT/packaging/systemd/wallora.service.in" > "$UNIT"
 systemctl --user daemon-reload 2>/dev/null || true
 # Make the graphical session environment visible to the user manager so the

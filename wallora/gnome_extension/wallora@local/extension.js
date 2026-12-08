@@ -1,7 +1,7 @@
 /*
  * Wallpaper Engine for Linux - GNOME Shell helper.
  *
- * The renderer runs under XWayland and wpe-x11-helper marks its window as
+ * The renderer runs under XWayland and wallora-x11-helper marks its window as
  * _NET_WM_WINDOW_TYPE_DESKTOP with an empty input shape.  Mutter already
  * keeps DESKTOP windows below normal windows, but Desktop Icons NG (DING)
  * also uses a desktop window.  This extension makes sure the wallpaper stays

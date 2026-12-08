@@ -1,6 +1,6 @@
 """Root install.sh: component selection and package sets (checked with --dry-run).
 
-The installer lives in the parent directory (wpe-render-scale/install.sh). The tests
+The installer lives in the parent directory (wallora/install.sh). The tests
 run it with --dry-run, so nothing is installed or built.
 Skipped if install.sh is not found next to it.
 """
