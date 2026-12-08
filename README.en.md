@@ -111,7 +111,7 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 
 ### Building the engine manually
 
-Internet access is required: CMake downloads CEF (about 1 GB) on the first run.
+The engine sources are already in `engine-src` with their submodules, so no network is needed for them. Only CEF (about 1 GB) is downloaded. To build without network, download the `cef_binary_<version>_<platform>.tar.bz2` archive beforehand and pass it with `wallora/scripts/build-engine.sh --cef-tarball FILE` (or the `WPE_CEF_TARBALL` variable). Without an archive, CMake downloads it itself. The container build also pulls its image from the network; for a fully offline build use `--native`.
 
 ```bash
 cd engine-src
@@ -283,7 +283,7 @@ CI is defined in `.github/workflows/ci.yml`. It runs the tests, checks shell syn
 
 ## Known limitations
 
-- Building the engine needs CEF (about 1 GB) and takes 10–30 minutes. Internet access is required.
+- Building the engine needs CEF (about 1 GB) and takes 10–30 minutes. Internet access is needed unless the CEF archive was downloaded beforehand (see above).
 - Some wallpapers use features the engine does not support yet. They are marked as unsupported in the library.
 - KDE desktop icons over the wallpaper are experimental.
 - `RenderContext.cpp` and `WallpaperApplication.cpp` were never compiled in the development environment (no CEF available). If the build fails in them, please send the error text: these are the first places where a fix may be needed.
