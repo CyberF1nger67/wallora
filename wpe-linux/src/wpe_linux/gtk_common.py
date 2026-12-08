@@ -6,6 +6,7 @@ GTK обязателен для окна выбора: если нет PyGObject
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 import os
 import threading
@@ -49,7 +50,7 @@ def display_problem() -> str | None:
     """Проверяет, что есть дисплей, в котором GTK может открыть окно."""
     if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
         return None
-    return "Не найден графический дисплей. Запустите `wpe-linux picker` в графической сессии."
+    return tr("Не найден графический дисплей. Запустите `wpe-linux picker` в графической сессии.")
 
 
 def css_text() -> str:
@@ -186,9 +187,9 @@ def run_background(work: Callable[[], Any], done: Callable[[Any, str | None], No
         try:
             result = work()
         except SystemExit as exc:
-            error = str(exc) or "Не удалось выполнить команду"
+            error = str(exc) or tr("Не удалось выполнить команду")
         except Exception as exc:  # показываем причину пользователю
-            error = f"Ошибка: {exc}"
+            error = f"{tr('Ошибка: ')}{exc}"
         GLib.idle_add(_call_once, done, result, error)
 
     if executor is not None:

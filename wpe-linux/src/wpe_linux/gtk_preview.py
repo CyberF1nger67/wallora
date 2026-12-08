@@ -5,6 +5,7 @@
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any, Callable
 
@@ -54,7 +55,7 @@ class PreviewWindow:
         self._closed = False
 
         width, height = screen_size(parent_widget)
-        self.window = Gtk.Window(title="Просмотр обоев")
+        self.window = Gtk.Window(title=tr("Просмотр обоев"))
         self.window.add_css_class("picker")
         self.window.set_default_size(int(width * 0.84), int(height * 0.86))
         root = parent_widget.get_root() if parent_widget is not None else None
@@ -91,7 +92,7 @@ class PreviewWindow:
         titles.set_hexpand(True)
         bar.append(titles)
         close = make_button("", "ghost", icon="window-close-symbolic")
-        close.set_tooltip_text("Закрыть")
+        close.set_tooltip_text(tr("Закрыть"))
         close.connect("clicked", lambda _b: self.close())
         bar.append(close)
         return bar
@@ -109,7 +110,7 @@ class PreviewWindow:
         self._picture.set_vexpand(True)
         overlay.set_child(self._picture)
 
-        self._fallback = Gtk.Label(label="Превью недоступно")
+        self._fallback = Gtk.Label(label=tr("Превью недоступно"))
         self._fallback.add_css_class("preview-fallback")
         self._fallback.set_halign(Gtk.Align.CENTER)
         self._fallback.set_valign(Gtk.Align.CENTER)
@@ -138,10 +139,10 @@ class PreviewWindow:
         bar.set_margin_end(20)
         bar.set_margin_top(12)
         bar.set_margin_bottom(12)
-        caption = muted_label(CAPTION)
+        caption = muted_label(tr(CAPTION))
         caption.set_hexpand(True)
         bar.append(caption)
-        apply_button = make_button("Применить", "primary", icon="object-select-symbolic")
+        apply_button = make_button(tr("Применить"), "primary", icon="object-select-symbolic")
         apply_button.connect("clicked", lambda _b: self.apply())
         bar.append(apply_button)
         return bar
@@ -169,10 +170,10 @@ class PreviewWindow:
         if not self._entries:
             return
         entry = self._entries[self._index]
-        title = entry.get("title") or "Без названия"
+        title = entry.get("title") or tr("Без названия")
         self._title.set_text(title)
-        self.window.set_title(f"{title} — просмотр")
-        self._counter.set_text(f"{self._index + 1} из {len(self._entries)}")
+        self.window.set_title(f"{title}{tr(' — просмотр')}")
+        self._counter.set_text(f"{self._index + 1}{tr(' из ')}{len(self._entries)}")
         many = len(self._entries) > 1
         self._prev.set_visible(many)
         self._next.set_visible(many)

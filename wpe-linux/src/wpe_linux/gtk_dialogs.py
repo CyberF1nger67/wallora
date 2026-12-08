@@ -4,6 +4,7 @@
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Callable
 
@@ -33,13 +34,13 @@ class SteamKeyBox(Gtk.Box):
         self._on_changed = on_changed
         self._busy = False
 
-        title = Gtk.Label(label="Ключ Steam Web API", xalign=0)
+        title = Gtk.Label(label=tr("Ключ Steam Web API"), xalign=0)
         title.add_css_class("heading")
         self.append(title)
         hint = muted_label(
-            "Нужен, чтобы в приложении работал магазин Workshop. Ключ бесплатный и привязан "
+            tr("Нужен, чтобы в приложении работал магазин Workshop. Ключ бесплатный и привязан "
             "к вашему аккаунту Steam: получите его на steamcommunity.com/dev/apikey, войдя "
-            "в Steam. Ключ хранится только на этом компьютере.",
+            "в Steam. Ключ хранится только на этом компьютере."),
             wrap=True,
         )
         hint.set_margin_top(4)
@@ -50,7 +51,7 @@ class SteamKeyBox(Gtk.Box):
         self.state.set_margin_bottom(14)
         self.append(self.state)
 
-        caption = muted_label("Новый ключ")
+        caption = muted_label(tr("Новый ключ"))
         caption.set_margin_bottom(6)
         self.append(caption)
         self.entry = Gtk.PasswordEntry()
@@ -61,13 +62,13 @@ class SteamKeyBox(Gtk.Box):
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
         row.set_margin_top(14)
-        save = make_button("Сохранить", "primary")
+        save = make_button(tr("Сохранить"), "primary")
         save.connect("clicked", lambda _b: self.save())
-        check = make_button("Проверить")
+        check = make_button(tr("Проверить"))
         check.connect("clicked", lambda _b: self.check())
-        get = make_button("Получить ключ", "ghost")
+        get = make_button(tr("Получить ключ"), "ghost")
         get.connect("clicked", lambda _b: _open_url(store.API_KEY_URL))
-        self.remove_button = make_button("Удалить", "danger")
+        self.remove_button = make_button(tr("Удалить"), "danger")
         self.remove_button.connect("clicked", lambda _b: self.remove())
         for button in (save, check, get):
             row.append(button)
@@ -86,15 +87,15 @@ class SteamKeyBox(Gtk.Box):
 
     def refresh_state(self) -> None:
         if store.key_from_environment():
-            text, css = "Сейчас действует ключ из переменной WPE_STEAM_API_KEY. Он важнее ключа, сохранённого здесь.", "muted"
+            text, css = tr("Сейчас действует ключ из переменной WPE_STEAM_API_KEY. Он важнее ключа, сохранённого здесь."), "muted"
         else:
             hint = store.key_hint()
             if hint:
-                text, css = f"Ключ сохранён: •••• {hint}", "good"
+                text, css = f"{tr('Ключ сохранён: •••• ')}{hint}", "good"
             elif store.has_saved_key():
-                text, css = "Сохранённый файл с ключом повреждён. Введите ключ заново.", "danger"
+                text, css = tr("Сохранённый файл с ключом повреждён. Введите ключ заново."), "danger"
             else:
-                text, css = "Ключ не задан. Без него магазин Workshop не работает.", "muted"
+                text, css = tr("Ключ не задан. Без него магазин Workshop не работает."), "muted"
         self._set_note(self.state, text, css)
         self.remove_button.set_visible(store.has_saved_key())
 
@@ -123,30 +124,30 @@ class SteamKeyBox(Gtk.Box):
             self.show_note(str(exc), bad=True)
             return
         except OSError as exc:
-            self.show_note(f"Не удалось сохранить ключ: {exc}", bad=True)
+            self.show_note(f"{tr('Не удалось сохранить ключ: ')}{exc}", bad=True)
             return
-        self._changed("Ключ сохранён. Магазин Workshop обновится.")
+        self._changed(tr("Ключ сохранён. Магазин Workshop обновится."))
 
     def remove(self) -> None:
         store.delete_api_key()
-        self._changed("Сохранённый ключ удалён.")
+        self._changed(tr("Сохранённый ключ удалён."))
 
     def check(self) -> None:
         if self._busy:
             return
         typed = self.entry.get_text().strip()
         if not typed and not store.api_key():
-            self.show_note("Сначала вставьте ключ.", bad=True)
+            self.show_note(tr("Сначала вставьте ключ."), bad=True)
             return
         self._busy = True
-        self.show_note("Проверяю ключ…")
+        self.show_note(tr("Проверяю ключ…"))
 
         def work() -> tuple[bool, str]:
             try:
                 store.verify_api_key(typed or None)
             except store.StoreError as exc:
                 return False, str(exc)
-            return True, "Ключ работает: Steam принял запрос."
+            return True, tr("Ключ работает: Steam принял запрос.")
 
         def done(result) -> None:
             self._busy = False
@@ -206,7 +207,7 @@ def _dialog_window(parent_widget, title: str, subtitle: str, width: int, height:
 
 def open_key_window(parent_widget, on_changed: Callable[[], None]) -> None:
     """Окно «Ключ Steam» из магазина: после сохранения закрывается и обновляет каталог."""
-    window, content = _dialog_window(parent_widget, "Ключ Steam Web API", "", 560, 420)
+    window, content = _dialog_window(parent_widget, tr("Ключ Steam Web API"), "", 560, 420)
 
     def changed() -> None:
         window.close()
@@ -247,8 +248,8 @@ class GlobalSettingsWindow:
         self._form = GtkFieldForm(stacked=False)
         self._mode_codes = [code for code, _label in MODE_LABELS]
 
-        self.window, content = _dialog_window(parent_widget, "Настройки",
-                                              "Общие параметры для всех обоев", 880, 640)
+        self.window, content = _dialog_window(parent_widget, tr("Настройки"),
+                                              tr("Общие параметры для всех обоев"), 880, 640)
         self.window.set_size_request(820, 540)
         key = Gtk.EventControllerKey()
         key.connect("key-pressed", self._on_key)
@@ -259,7 +260,7 @@ class GlobalSettingsWindow:
         rail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         rail.add_css_class("rail")
         rail.set_size_request(220, -1)
-        rail_head = Gtk.Label(label="РАЗДЕЛЫ", xalign=0)
+        rail_head = Gtk.Label(label=tr("РАЗДЕЛЫ"), xalign=0)
         rail_head.add_css_class("section")
         rail_head.set_margin_start(18)
         rail_head.set_margin_top(18)
@@ -275,7 +276,7 @@ class GlobalSettingsWindow:
         self._nav.connect("row-selected", self._on_row_selected)
         self._pages: dict[str, str] = {}
 
-        pages = [("mode", "Режим")] + [(title, title) for title, _rows in GROUPS] + [(STEAM_PAGE, "Steam")]
+        pages = [("mode", tr("Режим"))] + [(title, tr(title)) for title, _rows in GROUPS] + [(STEAM_PAGE, "Steam")]
         for name, label in pages:
             row = Gtk.ListBoxRow()
             row.page = name  # type: ignore[attr-defined]
@@ -287,12 +288,26 @@ class GlobalSettingsWindow:
         body.append(hairline_v())
 
         # страницы справа
-        self._mode_dropdown = dropdown_from_strings([label for _c, label in MODE_LABELS])
+        self._mode_dropdown = dropdown_from_strings([tr(label) for _c, label in MODE_LABELS])
         self._mode_dropdown.set_size_request(260, theme.CONTROL_H)
         self._mode_hint = muted_label("", wrap=True)
         self._mode_hint.set_max_width_chars(60)
-        mode_box = self._page_box("Режим", SETTINGS_NOTE)
-        mode_title = Gtk.Label(label="Режим производительности", xalign=0)
+        mode_box = self._page_box(tr("Режим"), SETTINGS_NOTE)
+        from .i18n import get_language
+
+        lang_title = Gtk.Label(label=tr("Язык интерфейса"), xalign=0)
+        lang_title.add_css_class("heading")
+        self._lang_codes = ["ru", "en"]
+        self._lang_dropdown = dropdown_from_strings(["Русский", "English"])
+        self._lang_dropdown.set_size_request(260, theme.CONTROL_H)
+        self._lang_dropdown.set_selected(self._lang_codes.index(get_language()))
+        self._lang_dropdown.connect("notify::selected", self._on_language_selected)
+        self._lang_note = muted_label("", wrap=True)
+        self._lang_note.set_margin_bottom(18)
+        mode_box.append(lang_title)
+        mode_box.append(self._lang_dropdown)
+        mode_box.append(self._lang_note)
+        mode_title = Gtk.Label(label=tr("Режим производительности"), xalign=0)
         mode_title.add_css_class("heading")
         mode_box.append(mode_title)
         mode_box.append(self._mode_dropdown)
@@ -312,7 +327,7 @@ class GlobalSettingsWindow:
 
         mode = detect_mode(current)
         self._mode_dropdown.set_selected(self._mode_codes.index(mode))
-        self._mode_hint.set_text(MODE_HINTS[mode])
+        self._mode_hint.set_text(tr(MODE_HINTS[mode]))
         self._mode_dropdown.connect("notify::selected", self._on_mode_selected)
 
         body.append(self._stack)
@@ -325,6 +340,7 @@ class GlobalSettingsWindow:
     # ----- страницы -----------------------------------------------------
 
     def _page_box(self, title: str, note: str) -> Gtk.Box:
+        title, note = tr(title), tr(note)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         box.set_margin_start(28)
         box.set_margin_end(28)
@@ -353,9 +369,9 @@ class GlobalSettingsWindow:
         self._error = muted_label("", wrap=True)
         self._error.set_hexpand(True)
         bar.append(self._error)
-        cancel = make_button("Отмена")
+        cancel = make_button(tr("Отмена"))
         cancel.connect("clicked", lambda _b: self.window.close())
-        save = make_button("Сохранить", "primary")
+        save = make_button(tr("Сохранить"), "primary")
         save.connect("clicked", lambda _b: self.save())
         bar.append(cancel)
         bar.append(save)
@@ -373,13 +389,19 @@ class GlobalSettingsWindow:
         if row is not None:
             self._stack.set_visible_child_name(row.page)  # type: ignore[attr-defined]
 
+    def _on_language_selected(self, dropdown, _param) -> None:
+        from .i18n import save_language
+
+        save_language(self._lang_codes[dropdown.get_selected()])
+        self._lang_note.set_text(tr("Язык сохранён. Откройте окно заново, чтобы применить."))
+
     def _on_mode_selected(self, _dropdown, _param) -> None:
         from .settings_schema import mode_changes
 
         index = self._mode_dropdown.get_selected()
         mode = self._mode_codes[index] if index < len(self._mode_codes) else "custom"
         hint, values = mode_changes(mode)
-        self._mode_hint.set_text(hint)
+        self._mode_hint.set_text(tr(hint))
         for key_name, value in values.items():
             self._form.set_value(key_name, value)
 
@@ -402,8 +424,8 @@ def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Win
     on_submit получает непустой текст; сам запрос
     к Steam выполняет вызывающая сторона в фоне.
     """
-    window, content = _dialog_window(parent_widget, "Скачать обои",
-                                     "Вставьте ссылку на страницу Workshop или её id.", 520, 260)
+    window, content = _dialog_window(parent_widget, tr("Скачать обои"),
+                                     tr("Вставьте ссылку на страницу Workshop или её id."), 520, 260)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     box.set_margin_start(28)
     box.set_margin_end(28)
@@ -421,9 +443,9 @@ def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Win
     spacer = Gtk.Box()
     spacer.set_hexpand(True)
     row.append(spacer)
-    cancel = make_button("Отмена")
+    cancel = make_button(tr("Отмена"))
     cancel.connect("clicked", lambda _b: window.close())
-    add = make_button("Добавить", "primary")
+    add = make_button(tr("Добавить"), "primary")
     row.append(cancel)
     row.append(add)
     box.append(row)
@@ -432,7 +454,7 @@ def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Win
     def submit(*_args) -> None:
         text = entry.get_text().strip()
         if not text:
-            note.set_text("Вставьте ссылку или id.")
+            note.set_text(tr("Вставьте ссылку или id."))
             note.add_css_class("danger")
             return
         window.close()

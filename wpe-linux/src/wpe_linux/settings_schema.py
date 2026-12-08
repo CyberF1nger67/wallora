@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from .i18n import tr
 from .options import OPTIONS
 
 # Подписи полей и вариантов выбора берутся из реестра options.py.
@@ -99,11 +100,11 @@ def save_global(read_values: Callable[[], dict[str, Any]],
     try:
         values = read_values()
     except ValueError as exc:
-        return None, f"Проверьте значения: {exc}"
+        return None, f"{tr('Проверьте значения: ')}{exc}"
     try:
         return request("set-global", values=values), None
     except SystemExit as exc:
-        return None, str(exc) or "Не удалось сохранить"
+        return None, str(exc) or tr("Не удалось сохранить")
 
 
 STEAM_PAGE = "steam"

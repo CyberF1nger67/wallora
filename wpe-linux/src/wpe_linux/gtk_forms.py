@@ -12,6 +12,7 @@ from typing import Any
 
 from . import theme
 from .gtk_common import Gtk, Pango, dropdown_from_strings, hairline
+from .i18n import tr
 from .pickerlogic import field_text, parse_field
 
 CONTROL_W = {"int": 110, "float": 110, "choice": 240, "text": 240}
@@ -27,6 +28,11 @@ class GtkFieldForm:
 
     def add(self, box: Gtk.Box, key: str, label: str, kind: str, extra: Any, value: Any) -> None:
         """Добавляет поле в box. Для kind == info вызывайте add_info."""
+        # Подписи приходят из options.py на русском: переводим один раз, здесь,
+        # чтобы выбор, чтение и разбор значения видели одни и те же строки.
+        label = tr(label)
+        if kind == "choice":
+            extra = [(code, tr(text)) for code, text in extra]
         widget = _control(kind, extra, value, stacked=self.stacked)
         getter = _getter(kind, extra, widget)
         if self.stacked:

@@ -8,6 +8,7 @@
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any, Callable
 
@@ -63,7 +64,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        self.window = Gtk.ApplicationWindow(application=app, title="Wallpaper Engine для Linux")
+        self.window = Gtk.ApplicationWindow(application=app, title=tr("Wallpaper Engine для Linux"))
         self.window.add_css_class("picker")
         self.window.set_default_size(1240, 820)
         self.window.set_size_request(820, 540)
@@ -130,7 +131,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         badge.add_css_class("badge-linux")
         title_row.append(badge)
         brand.append(title_row)
-        brand.append(muted_label("Выберите обои для рабочего стола"))
+        brand.append(muted_label(tr("Выберите обои для рабочего стола")))
         bar.append(brand)
 
         spacer = Gtk.Box()
@@ -139,15 +140,15 @@ class GtkPicker(GridMixin, DetailsMixin):
 
         self._actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
         refresh = make_button("", icon="view-refresh-symbolic")
-        refresh.set_tooltip_text("Обновить библиотеку")
+        refresh.set_tooltip_text(tr("Обновить библиотеку"))
         refresh.connect("clicked", lambda _b: self.reload())
-        self.store_button = make_button("Магазин", icon="folder-download-symbolic")
+        self.store_button = make_button(tr("Магазин"), icon="folder-download-symbolic")
         self.store_button.connect("clicked", lambda _b: self.toggle_store())
         self._actions.append(self.store_button)
-        self.link_button = make_button("По ссылке", icon="list-add-symbolic")
+        self.link_button = make_button(tr("По ссылке"), icon="list-add-symbolic")
         self.link_button.connect("clicked", lambda _b: self.download_by_link())
         self._actions.append(self.link_button)
-        self.settings_button = make_button("Настройки", icon="emblem-system-symbolic")
+        self.settings_button = make_button(tr("Настройки"), icon="emblem-system-symbolic")
         self.settings_button.connect("clicked", lambda _b: self.open_global_settings())
         self._actions.append(self.settings_button)
         self._actions.append(refresh)
@@ -161,7 +162,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         bar.set_margin_top(16)
         bar.set_margin_bottom(16)
 
-        self.search = Gtk.SearchEntry(placeholder_text="Поиск по названию или тегу…")
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Поиск по названию или тегу…"))
         self.search.set_size_request(320, theme.CONTROL_H)
         self.search.connect("search-changed", self._on_search_changed)
         bar.append(self.search)
@@ -173,7 +174,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         self.supported = Gtk.Switch(active=True)
         self.supported.set_valign(Gtk.Align.CENTER)
         self.supported.connect("notify::active", lambda _s, _p: self.reload())
-        supported_label = muted_label("Поддерживаемые")
+        supported_label = muted_label(tr("Поддерживаемые"))
         bar.append(supported_label)
         bar.append(self.supported)
 
@@ -182,7 +183,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         divider.set_size_request(1, 22)
         bar.append(divider)
 
-        bar.append(muted_label("Монитор"))
+        bar.append(muted_label(tr("Монитор")))
         self.display = dropdown_from_strings([display_label("all")])
         self.display.set_size_request(168, theme.CONTROL_H)
         self.display.connect("notify::selected", lambda _d, _p: self._on_display_changed())
@@ -206,11 +207,11 @@ class GtkPicker(GridMixin, DetailsMixin):
         bar.set_margin_end(26)
         bar.set_margin_top(8)
         bar.set_margin_bottom(8)
-        self.status = muted_label("Загрузка…")
+        self.status = muted_label(tr("Загрузка…"))
         self.status.set_hexpand(True)
         self.status.set_ellipsize(Pango.EllipsizeMode.END)
         bar.append(self.status)
-        self.hint = muted_label("Enter — применить")
+        self.hint = muted_label(tr("Enter — применить"))
         self.hint.set_halign(Gtk.Align.END)
         self.hint.add_css_class("faint")
         bar.append(self.hint)
@@ -224,7 +225,7 @@ class GtkPicker(GridMixin, DetailsMixin):
     # ----- библиотека --------------------------------------------------
 
     def reload(self) -> None:
-        self._set_status("Загрузка библиотеки…")
+        self._set_status(tr("Загрузка библиотеки…"))
         supported = self.supported.get_active()
 
         def work():
@@ -247,8 +248,8 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._fill_displays(displays if isinstance(displays, list) else [])
         self._fill_grid()
         missing = len(listing.get("missing") or [])
-        note = f"  ·  не скачано: {missing}" if missing else ""
-        self._set_status(pending or f"Обоев: {len(self._entries)}{note}")
+        note = f"{tr('  ·  не скачано: ')}{missing}" if missing else ""
+        self._set_status(pending or f"{tr('Обоев: ')}{len(self._entries)}{note}")
 
     def _fill_displays(self, displays: list[dict[str, Any]]) -> None:
         choices = display_choices(displays)
@@ -282,7 +283,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         display = self._display_code()
         ref = entry.get("ref") or entry.get("id")
         title = short(entry.get("title") or ref, 40)
-        self._set_status(f"Применяю «{title}» на {display_label(display).lower()}…")
+        self._set_status(f"{tr('Применяю «')}{title}{tr('» на ')}{display_label(display).lower()}…")
         self.apply_button.set_sensitive(False)
 
         def work():
@@ -295,10 +296,10 @@ class GtkPicker(GridMixin, DetailsMixin):
                 return
             errors = (result or {}).get("errors") or {}
             if errors:
-                self._set_status("Ошибка: " + "; ".join(f"{k}: {v}" for k, v in errors.items()))
+                self._set_status(tr("Ошибка: ") + "; ".join(f"{k}: {v}" for k, v in errors.items()))
             else:
                 targets = ", ".join((result or {}).get("displays") or [])
-                self._set_status(f"Применено: {title} → {targets}")
+                self._set_status(f"{tr('Применено: ')}{title} → {targets}")
 
         run_background(work, done)
 
@@ -311,19 +312,19 @@ class GtkPicker(GridMixin, DetailsMixin):
         try:
             plan = self._request("delete", ref=ref, confirm=False)
         except SystemExit as exc:
-            self._set_status(str(exc) or "Не удалось удалить обои")
+            self._set_status(str(exc) or tr("Не удалось удалить обои"))
             return
 
-        lines = [f"Папка: {plan.get('path')}"]
+        lines = [f"{tr('Папка: ')}{plan.get('path')}"]
         if plan.get("displays"):
-            lines.append("Сейчас показывается на: " + ", ".join(plan["displays"]) + " (будет снято).")
+            lines.append(tr("Сейчас показывается на: ") + ", ".join(plan["displays"]) + tr(" (будет снято)."))
         if plan.get("steam_note"):
             lines.append(plan["steam_note"])
 
         dialog = self.alert_factory()
-        dialog.set_message(f"Удалить «{title}» с диска?")
+        dialog.set_message(f"{tr('Удалить «')}{title}{tr('» с диска?')}")
         dialog.set_detail("\n".join(lines))
-        dialog.set_buttons(["Отмена", "Удалить"])
+        dialog.set_buttons([tr("Отмена"), tr("Удалить")])
         dialog.set_cancel_button(0)
         dialog.set_default_button(0)
 
@@ -339,7 +340,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         dialog.choose(self.window, None, answered)
 
     def _run_delete(self, ref: str, title: str) -> None:
-        self._set_status(f"Удаляю «{title}»…")
+        self._set_status(f"{tr('Удаляю «')}{title}»…")
 
         def work():
             return self._request("delete", ref=ref, confirm=True)
@@ -347,7 +348,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         def done(_result) -> None:
             self._selected = None
             # Итог удаления показываем после перезагрузки библиотеки, иначе её статус его затрёт.
-            self._status_after_load = f"Удалено: {title}"
+            self._status_after_load = f"{tr('Удалено: ')}{title}"
             self.reload()
 
         run_background_checked(work, done, self._set_status)
@@ -410,12 +411,12 @@ class GtkPicker(GridMixin, DetailsMixin):
         if self._store_visible:
             self._pages.set_visible_child_name("library")
             self._toolbar.set_visible(True)
-            self.store_button.set_child(_button_child("Магазин", "folder-download-symbolic"))
+            self.store_button.set_child(_button_child(tr("Магазин"), "folder-download-symbolic"))
             self._store_visible = False
         else:
             self._pages.set_visible_child_name("store")
             self._toolbar.set_visible(False)
-            self.store_button.set_child(_button_child("Библиотека", "go-previous-symbolic"))
+            self.store_button.set_child(_button_child(tr("Библиотека"), "go-previous-symbolic"))
             self._store_visible = True
             self._store_view.show()
 
@@ -441,7 +442,7 @@ class GtkPicker(GridMixin, DetailsMixin):
         run_background_checked(work, done, self._set_status)
 
     def _after_global_saved(self, _result: dict) -> None:
-        self._set_status("Общие настройки сохранены и применены.")
+        self._set_status(tr("Общие настройки сохранены и применены."))
 
     def _on_steam_key_changed(self) -> None:
         # Магазин, открытый сейчас, перечитывается с новым ключом; иначе он перечитается при показе.
@@ -468,7 +469,7 @@ def _button_child(text: str, icon: str) -> Gtk.Widget:
 def run_gtk_picker(request: Callable[..., dict]) -> int:
     """Точка входа: открывает окно на GTK 4 или сообщает, почему не получилось."""
     if not available():
-        print(f"Для окна на GTK нужен PyGObject и GTK 4: {GTK_ERROR}")
+        print(f"{tr('Для окна на GTK нужен PyGObject и GTK 4: ')}{GTK_ERROR}")
         return 1
     problem = display_problem()
     if problem:

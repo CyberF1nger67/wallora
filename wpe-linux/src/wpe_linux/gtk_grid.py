@@ -1,6 +1,7 @@
 """Сетка обоев GTK 4: карточки, поиск, выбор, миниатюры."""
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any
 import os
@@ -102,7 +103,7 @@ class GridMixin:
         picture.set_size_request(CARD_W - 4, THUMB_H - 4)
         picture.add_css_class("thumb")
         overlay.set_child(picture)
-        type_name = TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or "")
+        type_name = tr(TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or ""))
         if type_name:
             badge = Gtk.Label(label=type_name.upper())
             badge.add_css_class("card-badge")
@@ -111,18 +112,18 @@ class GridMixin:
             overlay.add_overlay(badge)
         box.append(overlay)
 
-        title = Gtk.Label(label=entry.get("title") or "Без названия", xalign=0)
+        title = Gtk.Label(label=entry.get("title") or tr("Без названия"), xalign=0)
         title.add_css_class("card-title")
         title.set_ellipsize(Pango.EllipsizeMode.END)
         title.set_max_width_chars(26)
         title.set_margin_top(10)
         box.append(title)
 
-        meta_bits = [type_name or "обои"]
+        meta_bits = [type_name or tr("обои")]
         if entry.get("audio"):
-            meta_bits.append("звук")
+            meta_bits.append(tr("звук"))
         if not entry.get("supported"):
-            meta_bits.append("не поддерживается")
+            meta_bits.append(tr("не поддерживается"))
         box.append(muted_label("  ·  ".join(meta_bits)))
 
         child.set_child(box)
@@ -173,7 +174,7 @@ class GridMixin:
         self._set_selection_enabled(entry is not None)
         if entry is None:
             self._props_ref = None
-            self._clear_props("Выберите обои")
+            self._clear_props(tr("Выберите обои"))
         else:
             self._load_props(entry)
 

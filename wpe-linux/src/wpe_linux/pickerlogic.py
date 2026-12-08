@@ -5,6 +5,7 @@
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any
 
@@ -50,9 +51,9 @@ def display_choices(displays: list[dict[str, Any]]) -> list[str]:
 def display_label(code: str) -> str:
     """Человеческое название монитора для выпадающего списка."""
     if code == "all":
-        return "Все мониторы"
+        return tr("Все мониторы")
     if code == "primary":
-        return "Основной"
+        return tr("Основной")
     return code
 
 

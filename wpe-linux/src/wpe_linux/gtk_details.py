@@ -1,6 +1,7 @@
 """Панель свойств обоев GTK 4: описание, поля свойств, сохранение."""
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any
 
@@ -41,7 +42,7 @@ class DetailsMixin:
         # Заголовок переносится не больше чем на две строки и обрезается многоточием.
         # max_width_chars задаёт натуральную ширину, поэтому длинное название не
         # раздвигает панель (в новых GTK без него перенос считает всю строку).
-        self.title = Gtk.Label(label="Ничего не выбрано", xalign=0)
+        self.title = Gtk.Label(label=tr("Ничего не выбрано"), xalign=0)
         self.title.add_css_class("brand")
         self.title.set_wrap(True)
         self.title.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -51,7 +52,7 @@ class DetailsMixin:
         self.title.set_margin_top(16)
         panel.append(self.title)
 
-        self.meta = muted_label("Выберите обои из библиотеки", wrap=True)
+        self.meta = muted_label(tr("Выберите обои из библиотеки"), wrap=True)
         self.meta.set_ellipsize(Pango.EllipsizeMode.END)
         self.meta.set_lines(2)
         self.meta.set_max_width_chars(34)
@@ -68,13 +69,13 @@ class DetailsMixin:
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=theme.BUTTON_GAP)
         buttons.set_margin_top(16)
-        self.apply_button = make_button("Применить", "primary")
+        self.apply_button = make_button(tr("Применить"), "primary")
         self.apply_button.connect("clicked", lambda _b: self.apply_selected())
         buttons.append(self.apply_button)
-        self.save_props_button = make_button("Сохранить свойства")
+        self.save_props_button = make_button(tr("Сохранить свойства"))
         self.save_props_button.connect("clicked", lambda _b: self.save_props())
         buttons.append(self.save_props_button)
-        self.delete_button = make_button("Удалить обои", "danger")
+        self.delete_button = make_button(tr("Удалить обои"), "danger")
         self.delete_button.connect("clicked", lambda _b: self.delete_selected())
         buttons.append(self.delete_button)
         panel.append(buttons)
@@ -82,7 +83,7 @@ class DetailsMixin:
         props_head = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
         props_head.set_margin_top(18)
         props_head.append(hairline())
-        section = Gtk.Label(label="СВОЙСТВА", xalign=0)
+        section = Gtk.Label(label=tr("СВОЙСТВА"), xalign=0)
         section.add_css_class("section")
         section.set_margin_top(8)
         props_head.append(section)
@@ -97,7 +98,7 @@ class DetailsMixin:
 
         self._props_ref: str | None = None
         self._props_form: GtkFieldForm | None = None
-        self._clear_props("Выберите обои")
+        self._clear_props(tr("Выберите обои"))
         self._set_selection_enabled(False)
 
         # Окно прокрутки с EXTERNAL по горизонтали не подстраивается под ширину
@@ -132,7 +133,7 @@ class DetailsMixin:
     def _load_props(self, entry: dict[str, Any]) -> None:
         ref = entry.get("ref") or entry.get("id")
         self._props_ref = ref
-        self._clear_props("Загрузка свойств…")
+        self._clear_props(tr("Загрузка свойств…"))
 
         def work():
             return self._request("wallpaper-settings", ref=ref)
@@ -141,7 +142,7 @@ class DetailsMixin:
             if ref != self._props_ref:
                 return  # пользователь уже выбрал другие обои
             if error is not None or info is None:
-                self._clear_props("Не удалось загрузить свойства.")
+                self._clear_props(tr("Не удалось загрузить свойства."))
                 return
             self._build_props(info)
 
@@ -152,7 +153,7 @@ class DetailsMixin:
         stored = (info.get("settings") or {}).get("properties") or {}
         self._clear_props(None)
         if not properties:
-            self._clear_props("У этих обоев нет настраиваемых свойств.")
+            self._clear_props(tr("У этих обоев нет настраиваемых свойств."))
             return
         form = GtkFieldForm(stacked=True)
         for key, item in properties.items():
@@ -173,7 +174,7 @@ class DetailsMixin:
         try:
             props = self._props_form.values()
         except ValueError as exc:
-            self._set_status(f"Проверьте значения свойств: {exc}")
+            self._set_status(f"{tr('Проверьте значения свойств: ')}{exc}")
             return
 
         def work():
@@ -182,28 +183,28 @@ class DetailsMixin:
         def done(result) -> None:
             assigned = (result or {}).get("displays") or []
             if assigned:
-                self._set_status(f"Свойства сохранены и применены на: {', '.join(assigned)}")
+                self._set_status(f"{tr('Свойства сохранены и применены на: ')}{', '.join(assigned)}")
             else:
-                self._set_status("Свойства сохранены. Они применятся при выборе этих обоев.")
+                self._set_status(tr("Свойства сохранены. Они применятся при выборе этих обоев."))
 
         run_background_checked(work, done, self._set_status)
 
     def _show_sidebar(self, entry: dict[str, Any] | None) -> None:
         if entry is None:
-            self.title.set_text("Ничего не выбрано")
-            self.meta.set_text("Выберите обои из библиотеки")
+            self.title.set_text(tr("Ничего не выбрано"))
+            self.meta.set_text(tr("Выберите обои из библиотеки"))
             self.tags.set_text("")
             self.preview.set_paintable(None)
             return
-        self.title.set_text(entry.get("title") or "Без названия")
-        self.title.set_tooltip_text(entry.get("title") or "Без названия")
-        bits = [TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or "?")]
+        self.title.set_text(entry.get("title") or tr("Без названия"))
+        self.title.set_tooltip_text(entry.get("title") or tr("Без названия"))
+        bits = [tr(TYPE_NAMES.get(entry.get("type") or "", entry.get("type") or "?"))]
         if entry.get("id"):
             bits.append(f"ID {entry['id']}")
         if entry.get("audio"):
-            bits.append("со звуком")
+            bits.append(tr("со звуком"))
         if not entry.get("supported"):
-            bits.append("не поддерживается рендерером")
+            bits.append(tr("не поддерживается рендерером"))
         self.meta.set_text("  ·  ".join(bits))
         self.tags.set_text("  ·  ".join((entry.get("tags") or [])[:6]))
         self._load_thumb(entry.get("preview"), (PREVIEW_W, PREVIEW_H), self.preview)

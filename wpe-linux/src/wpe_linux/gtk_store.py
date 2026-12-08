@@ -6,6 +6,7 @@
 """
 
 from __future__ import annotations
+from .i18n import tr
 
 from typing import Any, Callable
 
@@ -52,16 +53,16 @@ class _Card:
 
     def refresh(self) -> None:
         if self.installed:
-            text, css = "✓ Уже в библиотеке", "good"
+            text, css = tr("✓ Уже в библиотеке"), "good"
         elif self.pending:
-            text, css = "Скачивается в Steam…", "accent"
+            text, css = tr("Скачивается в Steam…"), "accent"
         else:
             text, css = "", "muted"
         self.status.set_text(text)
         for name in ("good", "accent", "muted"):
             self.status.remove_css_class(name)
         self.status.add_css_class(css)
-        self.button.set_label("В библиотеке" if self.installed else "Скачать")
+        self.button.set_label(tr("В библиотеке") if self.installed else tr("Скачать"))
         self.button.set_sensitive(not self.installed)
 
 
@@ -101,14 +102,14 @@ class StoreView:
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        titles.append(_label("Магазин Workshop", "brand"))
-        titles.append(muted_label("Тысячи обоев из Steam"))
+        titles.append(_label(tr("Магазин Workshop"), "brand"))
+        titles.append(muted_label(tr("Тысячи обоев из Steam")))
         row.append(titles)
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         row.append(spacer)
 
-        self.search = Gtk.SearchEntry(placeholder_text="Поиск в Workshop…")
+        self.search = Gtk.SearchEntry(placeholder_text=tr("Поиск в Workshop…"))
         self.search.set_size_request(240, -1)
         self.search.connect("activate", lambda _e: self.reload())
         row.append(self.search)
@@ -119,7 +120,7 @@ class StoreView:
         self.sort.connect("notify::selected", lambda _d, _p: self.reload())
         row.append(self.sort)
 
-        find = make_button("Найти", "primary")
+        find = make_button(tr("Найти"), "primary")
         find.connect("clicked", lambda _b: self.reload())
         row.append(find)
         box.append(row)
@@ -183,9 +184,9 @@ class StoreView:
         panel.set_margin_start(8)
         panel.set_margin_end(14)  # запас под полосу прокрутки
         panel.set_margin_top(4)
-        panel.append(_label("Фильтры", "heading"))
+        panel.append(_label(tr("Фильтры"), "heading"))
 
-        panel.append(_section("Тип"))
+        panel.append(_section(tr("Тип")))
         self._type_buttons: list[tuple[str, Gtk.ToggleButton]] = []
         grid = _grid()
         first = None
@@ -202,13 +203,13 @@ class StoreView:
         equal_controls([b for _k, b in self._type_buttons], limit=CHIP_COLUMN_W)
         panel.append(grid)
 
-        panel.append(_section("Период"))
+        panel.append(_section(tr("Период")))
         self.period = dropdown_from_strings([label for _k, label, _d in store.PERIODS])
         self.period.connect("notify::selected", lambda _d, _p: self.reload())
         self.period.set_hexpand(True)
         panel.append(self.period)
 
-        panel.append(_section("Жанры"))
+        panel.append(_section(tr("Жанры")))
         self._genre_buttons: dict[str, Gtk.ToggleButton] = {}
         grid = _grid()
         for index, genre in enumerate(store.GENRE_TAGS):
@@ -219,11 +220,11 @@ class StoreView:
         equal_controls(list(self._genre_buttons.values()), limit=CHIP_COLUMN_W)
         panel.append(grid)
 
-        panel.append(_section("Содержимое"))
+        panel.append(_section(tr("Содержимое")))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         row.set_valign(Gtk.Align.CENTER)
         row.set_size_request(-1, 36)
-        row.append(_label("Скрыть 18+"))
+        row.append(_label(tr("Скрыть 18+")))
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         row.append(spacer)
@@ -233,7 +234,7 @@ class StoreView:
         row.append(self.mature)
         panel.append(row)
 
-        reset = make_button("Сбросить фильтры", "ghost")
+        reset = make_button(tr("Сбросить фильтры"), "ghost")
         reset.set_margin_top(14)
         reset.connect("clicked", lambda _b: self._reset_filters())
         panel.append(reset)
@@ -245,9 +246,9 @@ class StoreView:
         bar.set_margin_end(26)
         bar.set_margin_top(12)
         bar.set_margin_bottom(12)
-        self.prev_button = make_button("Назад", icon="go-previous-symbolic")
+        self.prev_button = make_button(tr("Назад"), icon="go-previous-symbolic")
         self.prev_button.connect("clicked", lambda _b: self._turn(-1))
-        self.next_button = make_button("Дальше", icon="go-next-symbolic")
+        self.next_button = make_button(tr("Дальше"), icon="go-next-symbolic")
         self.next_button.connect("clicked", lambda _b: self._turn(1))
         equal_controls([self.prev_button, self.next_button], limit=None)
         bar.append(self.prev_button)
@@ -257,7 +258,7 @@ class StoreView:
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         bar.append(spacer)
-        key_button = make_button("Ключ Steam", "ghost")
+        key_button = make_button(tr("Ключ Steam"), "ghost")
         key_button.connect("clicked", lambda _b: self.open_key_dialog())
         bar.append(key_button)
         return bar
@@ -323,8 +324,8 @@ class StoreView:
         filters = self._filters()
         page = self._page
         self._busy = True
-        self.status.set_text("Загрузка…")
-        self.page_label.set_text(f"Страница {page}")
+        self.status.set_text(tr("Загрузка…"))
+        self.page_label.set_text(f"{tr('Страница ')}{page}")
 
         def work() -> tuple[list[dict[str, Any]], set[str]]:
             items = store.fetch_page(key, search, sort, page, **filters)
@@ -337,7 +338,7 @@ class StoreView:
             items, installed = result
             self._installed = installed
             self._render(items)
-            self.status.set_text(f"Найдено: {len(items)} на этой странице")
+            self.status.set_text(f"{tr('Найдено: ')}{len(items)}{tr(' на этой странице')}")
             self._update_pager(len(items))
 
         def failed(error: str) -> None:
@@ -370,7 +371,7 @@ class StoreView:
 
     def _render(self, items: list[dict[str, Any]]) -> None:
         if not items:
-            self._show_empty("Ничего не найдено", "Попробуйте изменить запрос или снять фильтры.")
+            self._show_empty(tr("Ничего не найдено"), tr("Попробуйте изменить запрос или снять фильтры."))
             return
         self._cards.clear()
         self._clear_flow()
@@ -407,21 +408,21 @@ class StoreView:
 
         # Кнопка сразу под картинкой: так она ближе к обоям, а подписи идут ниже.
         item_id = item["id"]
-        button = make_button("Скачать")
+        button = make_button(tr("Скачать"))
         button.add_css_class("card-download")
         button.set_margin_top(6)
         button.set_size_request(CARD_W - 4, theme.CONTROL_H)
         button.connect("clicked", lambda _b: self._download(item_id))
         box.append(button)
 
-        title = item.get("title") or "Без названия"
+        title = item.get("title") or tr("Без названия")
         title_label = _label(title, "card-title")
         title_label.set_ellipsize(Pango.EllipsizeMode.END)
         title_label.set_max_width_chars(26)
         title_label.set_margin_top(8)
         box.append(title_label)
 
-        bits = [f"{int(item.get('subscriptions') or 0):,} подписок".replace(",", " ")]
+        bits = [f"{int(item.get('subscriptions') or 0):,}{tr(' подписок')}".replace(",", " ")]
         if item.get("tags"):
             bits.append(" · ".join(item["tags"][:2]))
         meta = muted_label("  ·  ".join(bits))
