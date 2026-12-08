@@ -32,3 +32,5 @@ RADIUS = 12
 # so toolbars and footers line up.
 CONTROL_H = 36
 BUTTON_GAP = 8  # same gap between buttons in all panels
+PAD_X = 14      # horizontal text padding inside every text button, chip, dropdown and nav row
+ICON_GAP = 8    # gap between an icon and its text inside a button

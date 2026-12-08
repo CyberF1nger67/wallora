@@ -87,7 +87,7 @@ box.rail {{ background: {t.SURFACE}; }}
 box.topbar {{ background: {t.BG}; }}
 box.hairline {{ background: {t.BORDER}; min-height: 1px; }}
 box.surface {{ background: {t.SURFACE}; }}
-button.control {{ min-height: {inner}px; border-radius: 10px; padding: 0 16px;
+button.control {{ min-height: {inner}px; border-radius: 10px; padding: 0 {t.PAD_X}px;
     background: {t.FIELD}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
 button.control:hover {{ background: {t.CARD_HOVER}; border-color: {t.BORDER_HOVER}; }}
 button.control:disabled {{ color: {t.FAINT}; }}
@@ -98,7 +98,7 @@ button.danger {{ background: #3a1b20; color: {t.DANGER}; border-color: #3a1b20; 
 button.danger:hover {{ background: #4a2027; }}
 button.ghost {{ background: transparent; border-color: transparent; }}
 button.ghost:hover {{ background: {t.CARD_HOVER}; }}
-button.card-download {{ min-height: {inner}px; padding-top: 0; padding-bottom: 0; border-radius: 9px; background: {t.ACCENT_SOFT};
+button.card-download {{ min-height: {inner}px; padding: 0 {t.PAD_X}px; border-radius: 9px; background: {t.ACCENT_SOFT};
     color: {t.ACCENT}; border: 1px solid {t.ACCENT}; font-weight: 700; }}
 button.card-download:hover {{ background: {t.ACCENT}; color: {t.ACCENT_TEXT}; }}
 button.card-download:disabled {{ background: {t.FIELD}; color: {t.GOOD}; border-color: {t.BORDER}; }}
@@ -106,14 +106,14 @@ button.arrow {{ min-width: 44px; min-height: 44px; border-radius: 999px; padding
     background: {t.SURFACE}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
 button.arrow:hover {{ background: {t.CARD_HOVER}; border-color: {t.BORDER_HOVER}; }}
 label.preview-fallback {{ color: {t.FAINT}; font-size: 1.4em; font-weight: 700; }}
-button.chip {{ min-height: {inner}px; border-radius: 8px; padding: 0 10px;
+button.chip {{ min-height: {inner}px; border-radius: 8px; padding: 0 {t.PAD_X}px;
     background: {t.FIELD}; color: {t.MUTED}; border: 1px solid {t.BORDER}; font-size: 0.9em; }}
 button.chip:hover {{ background: {t.CARD_HOVER}; color: {t.TEXT}; border-color: {t.BORDER_HOVER}; }}
 button.chip:checked {{ background: {t.ACCENT}; color: {t.ACCENT_TEXT}; border-color: {t.ACCENT}; }}
 searchentry, entry, passwordentry {{ min-height: {inner}px; padding-top: 0; padding-bottom: 0;
     background: {t.FIELD}; border-radius: 10px; border: 1px solid {t.BORDER}; }}
 /* Выпадающие списки: кнопка, всплывающий список и выбранный пункт в одном стиле. */
-dropdown > button {{ min-height: {inner}px; min-width: 0; padding: 0 12px; border-radius: 10px;
+dropdown > button {{ min-height: {inner}px; min-width: 0; padding: 0 {t.PAD_X}px; border-radius: 10px;
     background: {t.FIELD}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
 dropdown > button:focus-visible {{ border-color: {t.ACCENT}; }}
 dropdown > button:disabled {{ color: {t.FAINT}; }}
@@ -154,7 +154,7 @@ list.nav {{ background: transparent; }}
 list.nav > row {{ min-height: 36px; padding: 0; border-radius: 0; background: transparent; }}
 list.nav > row:hover {{ background: {t.CARD_HOVER}; }}
 list.nav > row:selected {{ background: {t.CARD_HOVER}; box-shadow: inset 3px 0 0 {t.ACCENT}; }}
-list.nav > row label {{ color: {t.MUTED}; padding: 0 14px; }}
+list.nav > row label {{ color: {t.MUTED}; padding: 0 {t.PAD_X}px; }}
 list.nav > row:selected label {{ color: {t.TEXT}; font-weight: 700; }}
 """
 
@@ -296,7 +296,7 @@ def dropdown_from_strings(labels: list[str]):
 def make_button(label: str, variant: str = "control", icon: str | None = None):
     """Theme button: CONTROL_H height, style from css_text (control + variant)."""
     button = Gtk.Button()
-    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.ICON_GAP)
     box.set_halign(Gtk.Align.CENTER)
     box.set_valign(Gtk.Align.CENTER)
     if icon:
