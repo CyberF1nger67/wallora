@@ -8,7 +8,7 @@ UI updates reach the main loop through GLib.idle_add.
 """
 
 from __future__ import annotations
-from .i18n import LANGUAGE_RESTART_CODE, tr
+from .i18n import tr
 
 from typing import Any, Callable
 
@@ -46,7 +46,6 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._settings_window = None
         self._preview: PreviewWindow | None = None
         self._status_after_load: str | None = None
-        self._restart_for_language = False
         # Factory for the confirmation dialog; tests replace it so no window opens.
         self.alert_factory: Callable[[], Any] = Gtk.AlertDialog
         self.app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
@@ -55,13 +54,42 @@ class GtkPicker(GridMixin, DetailsMixin):
     # ----- launch -----------------------------------------------------
 
     def run(self) -> int:
-        code = self.app.run(None)
-        return LANGUAGE_RESTART_CODE if self._restart_for_language else code
+        return self.app.run(None)
 
     def _on_language_changed(self, _code: str) -> None:
-        # Texts are built when windows are created, so the picker restarts as a whole.
-        self._restart_for_language = True
-        self.app.quit()
+        # The signal comes from a widget in the settings window that is about to be
+        # replaced, so the rebuild waits until that handler has returned.
+        GLib.idle_add(self._rebuild_in_language)
+
+    def _rebuild_in_language(self) -> bool:
+        """Build the open windows again in the current language, in this same process.
+
+        The new main window is created and shown before the old one is destroyed, so
+        the application never has zero windows and does not quit.  The search text,
+        selection and open preview are not kept: the windows are built fresh.
+        """
+        if self.window is None:
+            return False
+        reopen_settings = self._settings_window is not None and self._settings_window.window.get_visible()
+        if self._settings_window is not None:
+            self._settings_window.window.destroy()
+            self._settings_window = None
+        if self._preview is not None:
+            self._preview.close()
+            self._preview = None
+        old = self.window
+        self._on_close(old)
+        self._store_view = None
+        self._store_visible = False
+        self._query = ""
+        self._selected = None
+        self.window = self._create_window(self.app)
+        self.window.present()
+        self.reload()
+        old.destroy()
+        if reopen_settings:
+            self.open_global_settings()
+        return False
 
     def _on_activate(self, app) -> None:
         # GTK dark theme: fields, switches and lists must match the window.
@@ -71,17 +99,22 @@ class GtkPicker(GridMixin, DetailsMixin):
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
-        self.window = Gtk.ApplicationWindow(application=app, title="wallora")
-        self.window.add_css_class("picker")
-        self.window.set_default_size(1240, 820)
-        self.window.set_size_request(820, 540)
-        self.window.set_child(self._build())
-        key = Gtk.EventControllerKey()
-        key.connect("key-pressed", self._on_key)
-        self.window.add_controller(key)
-        self.window.connect("close-request", self._on_close)
+        self.window = self._create_window(app)
         self.window.present()
         self.reload()
+
+    def _create_window(self, app):
+        """The main window with its whole UI, built in the current interface language."""
+        window = Gtk.ApplicationWindow(application=app, title="wallora")
+        window.add_css_class("picker")
+        window.set_default_size(1240, 820)
+        window.set_size_request(820, 540)
+        window.set_child(self._build())
+        key = Gtk.EventControllerKey()
+        key.connect("key-pressed", self._on_key)
+        window.add_controller(key)
+        window.connect("close-request", self._on_close)
+        return window
 
     def _on_close(self, _window) -> bool:
         if self._store_view is not None:

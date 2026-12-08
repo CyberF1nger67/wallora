@@ -131,69 +131,30 @@ class ChoiceRoundTripTest(unittest.TestCase):
                 self.assertEqual(pickerlogic.parse_field("choice", pairs, label), code)
 
 
-class LanguageRestartTest(unittest.TestCase):
-    """Changing the language relaunches the picker so every window is built in it."""
+class RunPickerTest(unittest.TestCase):
+    """The picker runs in this process; its exit code is returned unchanged."""
 
-    def test_restart_code_is_distinct_from_normal_exits(self):
-        self.assertNotIn(i18n.LANGUAGE_RESTART_CODE, (0, 1))
-
-    def test_picker_command_uses_the_program_when_it_is_executable(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            exe = Path(tmp) / "wallora"
-            exe.write_text("#!/bin/sh\n", encoding="utf-8")
-            exe.chmod(0o755)
-            with mock.patch.object(sys, "argv", [str(exe), "picker"]):
-                argv, env = picker_launch.picker_command()
-        self.assertEqual(argv, [str(exe), "picker"])
-        self.assertIsNone(env)
-
-    def test_picker_command_falls_back_to_python_module(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            script = Path(tmp) / "__main__.py"
-            script.write_text("", encoding="utf-8")
-            with mock.patch.object(sys, "argv", [str(script)]):
-                argv, env = picker_launch.picker_command()
-        self.assertEqual(argv, [sys.executable, "-m", "wallora", "picker"])
-        self.assertIn("PYTHONPATH", env)
-
-    def test_run_picker_relaunches_after_a_language_change(self):
+    def test_run_picker_returns_the_picker_exit_code(self):
         fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
-        fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: i18n.LANGUAGE_RESTART_CODE)
-        with mock.patch.dict(sys.modules, {"wallora.gtk_common": fake_common,
-                                           "wallora.gtk_picker": fake_picker}), \
-                mock.patch.object(picker_launch, "_relaunch_picker", return_value=0) as relaunch:
-            self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
-        relaunch.assert_called_once()
+        for code in (0, 1):
+            fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request, code=code: code)
+            with self.subTest(code=code), mock.patch.dict(sys.modules, {
+                    "wallora.gtk_common": fake_common, "wallora.gtk_picker": fake_picker}):
+                self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), code)
 
-    def test_run_picker_returns_normal_exit_codes_unchanged(self):
+    def test_run_picker_starts_in_the_language_from_config(self):
         fake_common = types.SimpleNamespace(available=lambda: True, display_problem=lambda: None)
-        fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: 0)
-        with mock.patch.dict(sys.modules, {"wallora.gtk_common": fake_common,
-                                           "wallora.gtk_picker": fake_picker}), \
-                mock.patch.object(picker_launch, "_relaunch_picker") as relaunch:
-            self.assertEqual(picker_launch.run_picker(lambda *a, **k: {}), 0)
-        relaunch.assert_not_called()
-
-
-class SetLanguageCommandTest(unittest.TestCase):
-    """The daemon is the only writer of config.json, so the language goes through it."""
-
-    def test_set_language_stores_the_code_in_config_json(self):
-        import threading
-        from wallora.config import Config
-        from wallora.daemon import Daemon
-        from wallora.engine import EngineError
+        seen = []
+        fake_picker = types.SimpleNamespace(run_gtk_picker=lambda request: seen.append(i18n.get_language()) or 0)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.json"
-            daemon = Daemon.__new__(Daemon)
-            daemon.wire_services()
-            daemon.config = Config.load(path)
-            daemon.lock = threading.RLock()
-            self.assertEqual(daemon.settings.set_language("EN"), {"language": "en"})
-            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
-            with self.assertRaises(EngineError):
-                daemon.settings.set_language("fr")
-            self.assertEqual(Config.load(path).data["ui"]["language"], "en")
+            path.write_text('{"ui": {"language": "en"}}', encoding="utf-8")
+            with mock.patch.object(paths, "config_file", return_value=path), \
+                    mock.patch.dict(sys.modules, {"wallora.gtk_common": fake_common,
+                                                  "wallora.gtk_picker": fake_picker}):
+                picker_launch.run_picker(lambda *a, **k: {})
+        self.assertEqual(seen, ["en"])
+        i18n.set_language("ru")
 
 
 if __name__ == "__main__":

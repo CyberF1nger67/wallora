@@ -8,8 +8,6 @@ call time, so strings must be translated inside functions, not at import time.
 from __future__ import annotations
 
 LANGUAGES = ("ru", "en")
-# Picker exit code meaning "restart in the new language".
-LANGUAGE_RESTART_CODE = 75
 DEFAULT_LANGUAGE = "ru"
 
 _language = DEFAULT_LANGUAGE
