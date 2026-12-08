@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Применяет все патчи из этой папки к исходникам проекта.
+# Applies all patches from this folder to the project sources.
 #
-# Каждый патч ищется в папках engine-src и wpe-linux: туда он и ляжет.
-# Патч, который уже применён, пропускается, поэтому скрипт безопасно
-# запускать сколько угодно раз. Если патч не подходит ни к одной папке
-# (исходники изменены вручную), установка останавливается с ошибкой.
+# Each patch is looked up in engine-src and wallora: it is applied there.
+# A patch that is already applied is skipped, so the script is safe to
+# run any number of times. If a patch fits none of the folders
+# (sources were edited by hand), the installation stops with an error.
 #
-# Вызывается из install.sh; можно запустить и отдельно: ./patches/apply.sh
+# Called from install.sh; it can also be run on its own: ./patches/apply.sh
 #
 set -euo pipefail
 
 PATCH_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$PATCH_DIR/.." && pwd)"
-TARGETS=(engine-src wpe-linux)
+TARGETS=(engine-src wallora)
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m error:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -31,7 +31,7 @@ for patch_file in "${patches[@]}"; do
     name="$(basename "$patch_file")"
     state=""
 
-    # Уже применён? Тогда обратный прогон пройдёт без ошибок.
+    # Already applied? Then the reverse check passes without errors.
     for target in "${TARGETS[@]}"; do
         dir="$ROOT/$target"
         [[ -d "$dir" ]] || continue
@@ -43,7 +43,7 @@ for patch_file in "${patches[@]}"; do
     done
     [[ -n "$state" ]] && continue
 
-    # Не применён: ищем папку, к которой он подходит, и применяем.
+    # Not applied: find the folder it fits and apply it.
     for target in "${TARGETS[@]}"; do
         dir="$ROOT/$target"
         [[ -d "$dir" ]] || continue
@@ -54,7 +54,7 @@ for patch_file in "${patches[@]}"; do
             break
         fi
     done
-    [[ -n "$state" ]] || die "патч $name не подходит ни к engine-src, ни к wpe-linux: исходники, возможно, изменены вручную."
+    [[ -n "$state" ]] || die "патч $name не подходит ни к engine-src, ни к wallora: исходники, возможно, изменены вручную."
 done
 
 say "Все патчи проверены"

@@ -1,40 +1,40 @@
 #!/usr/bin/env bash
 #
-# Единый установщик wpe-linux.
+# Unified installer for wallora.
 #
-# Обёртка wpe-linux ставится всегда. Остальное выбирается из списка:
-#   * движок linux-wallpaperengine (сборка из engine-src; нужен для показа обоев);
-#   * окно выбора на GTK 4 (основное, нативно на Wayland);
-# Для выбранного ставятся системные пакеты (dnf на Fedora, apt на Debian/Ubuntu).
+# The wallora wrapper is always installed. Everything else is chosen from a list:
+#   * the linux-wallpaperengine engine (built from engine-src; required to show wallpapers);
+#   * the GTK 4 picker (the main UI, native on Wayland);
+# System packages for the selected components are installed (dnf on Fedora, apt on Debian/Ubuntu).
 #
-# Патчи из patches/ применяются автоматически (уже применённые пропускаются).
+# Patches from patches/ are applied automatically (already applied ones are skipped).
 #
 # Usage:
-#   ./install.sh                          # интерактивный выбор (в терминале)
-#   ./install.sh --yes                    # без вопросов: значения по умолчанию
-#   ./install.sh --components all         # всё сразу, без вопросов
-#   ./install.sh --components gtk         # только обёртка и окно GTK 4
+#   ./install.sh                          # interactive selection (in a terminal)
+#   ./install.sh --yes                    # no prompts: default values
+#   ./install.sh --components all         # everything at once, no prompts
+#   ./install.sh --components gtk         # only the wrapper and the GTK 4 picker
 #   ./install.sh --components gtk,engine
-#   ./install.sh --render-scale 0.75      # плюс render_scale в конфиге
-#   ./install.sh --skip-build             # движок не трогать
-#   ./install.sh --rebuild                # пересобрать движок принудительно
-#   ./install.sh --no-deps                # не ставить системные пакеты
-#   ./install.sh --start                  # запустить демон после установки
-#   ./install.sh --jobs 8                 # потоки сборки
-#   ./install.sh --dry-run                # показать действия, ничего не менять
+#   ./install.sh --render-scale 0.75      # also sets render_scale in the config
+#   ./install.sh --skip-build             # leave the engine alone
+#   ./install.sh --rebuild                # force a rebuild of the engine
+#   ./install.sh --no-deps                # don't install system packages
+#   ./install.sh --start                  # start the daemon after installation
+#   ./install.sh --jobs 8                 # build threads
+#   ./install.sh --dry-run                # show actions without changing anything
 #
-# Компоненты для --components: engine, gtk (через запятую), или all, или none
-# (none — только обёртка). Значения по умолчанию: движок, если его ещё нет; окно GTK 4.
+# Components for --components: engine, gtk (comma-separated), or all, or none
+# (none: wrapper only). Defaults: the engine if it is not installed yet; the GTK 4 picker.
 #
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE_SRC="$ROOT/engine-src"
-# shared package lists and helpers (also used by wpe-linux/scripts/install.sh)
-source "$ROOT/wpe-linux/scripts/lib/packages.sh"
-WRAPPER="$ROOT/wpe-linux"
-ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wpe-linux/engine}"
-CONFIG_FILE="${WPE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/wpe-linux/config.json}"
+# shared package lists and helpers (also used by wallora/scripts/install.sh)
+source "$ROOT/wallora/scripts/lib/packages.sh"
+WRAPPER="$ROOT/wallora"
+ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
+CONFIG_FILE="${WPE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/wallora/config.json}"
 
 RENDER_SCALE=""
 DO_DEPS=1
@@ -46,9 +46,9 @@ DRY_RUN=0
 COMPONENTS_ARG=""
 JOBS="$(nproc 2>/dev/null || echo 4)"
 
-# --- Оформление вывода ------------------------------------------------------
-# Цвета выключаются, если вывод не в терминале, задан NO_COLOR или TERM=dumb.
-# Значки заменяются ASCII-аналогами, если локаль не UTF-8.
+# --- Output styling ------------------------------------------------------
+# Colors are disabled when output is not a terminal, NO_COLOR is set, or TERM=dumb.
+# Icons are replaced with ASCII equivalents when the locale is not UTF-8.
 if [[ -t 1 && -z "${NO_COLOR:-}" && "${TERM:-dumb}" != "dumb" ]]; then
     C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
     C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'
@@ -69,10 +69,10 @@ rule() {
 }
 banner() {
     echo
-    printf '  %swpe-linux%s  %sустановка%s\n' "$C_BOLD$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"
+    printf '  %swallora%s  %sinstallation%s\n' "$C_BOLD$C_CYAN" "$C_RESET" "$C_DIM" "$C_RESET"
     printf '  %s' "$C_DIM"; rule 40; printf '%s' "$C_RESET"
 }
-# step НОМЕР ВСЕГО НАЗВАНИЕ — заголовок шага: [2/7] Системные пакеты
+# step NUM TOTAL TITLE: step header, e.g. [2/7] System packages
 step() {
     echo
     printf '%s[%s/%s]%s %s%s%s\n' "$C_CYAN" "$1" "$2" "$C_RESET" "$C_BOLD" "$3" "$C_RESET"
@@ -85,32 +85,32 @@ die()  { printf '\n  %s%s error:%s %s\n' "$C_RED" "$S_FAIL" "$C_RESET" "$*" >&2;
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --render-scale) [[ $# -ge 2 ]] || die "--render-scale нужен аргумент"; RENDER_SCALE="$2"; shift ;;
-        --components) [[ $# -ge 2 ]] || die "--components нужен аргумент"; COMPONENTS_ARG="$2"; shift ;;
+        --render-scale) [[ $# -ge 2 ]] || die "--render-scale requires an argument"; RENDER_SCALE="$2"; shift ;;
+        --components) [[ $# -ge 2 ]] || die "--components requires an argument"; COMPONENTS_ARG="$2"; shift ;;
         --yes|-y) ASSUME_YES=1 ;;
         --dry-run) DRY_RUN=1 ;;
         --skip-build) SKIP_BUILD=1 ;;
         --rebuild) FORCE_REBUILD=1 ;;
         --no-deps) DO_DEPS=0 ;;
         --start) START=1 ;;
-        --jobs|-j) [[ $# -ge 2 ]] || die "--jobs нужен аргумент"; JOBS="$2"; shift ;;
+        --jobs|-j) [[ $# -ge 2 ]] || die "--jobs requires an argument"; JOBS="$2"; shift ;;
         --help|-h) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) die "Неизвестный параметр: $1" ;;
+        *) die "Unknown option: $1" ;;
     esac
     shift
 done
 
 if [[ -n "$RENDER_SCALE" ]]; then
     python3 -c 'import sys; v=float(sys.argv[1]); sys.exit(0 if 0.25 <= v <= 1.0 else 1)' "$RENDER_SCALE" \
-        || die "--render-scale должен быть числом от 0.25 до 1.0"
+        || die "--render-scale must be a number from 0.25 to 1.0"
 fi
 
-[[ -d "$ENGINE_SRC/src" ]] || die "Не найдена папка engine-src рядом с install.sh"
-[[ -f "$WRAPPER/scripts/install.sh" ]] || die "Не найдена папка wpe-linux рядом с install.sh"
+[[ -d "$ENGINE_SRC/src" ]] || die "engine-src folder not found next to install.sh"
+[[ -f "$WRAPPER/scripts/install.sh" ]] || die "wallora folder not found next to install.sh"
 
 engine_installed() { [[ -x "$ENGINE_DIR/linux-wallpaperengine" ]]; }
 
-# run CMD... : в обычном режиме выполняет, в --dry-run только печатает.
+# run CMD...: executes the command normally; with --dry-run it only prints it.
 run() {
     if [[ "$DRY_RUN" == "1" ]]; then
         dry "$*"
@@ -122,12 +122,12 @@ run() {
 SUDO=""
 [[ "$(id -u)" != "0" ]] && SUDO="sudo"
 
-PKG_FAMILY="$(pkg_family)"  # dnf, apt или none (WPE_PKG_FAMILY для проверок)
+PKG_FAMILY="$(pkg_family)"  # dnf, apt or none (WPE_PKG_FAMILY overrides it for tests)
 
 # ---------------------------------------------------------------------------
-# Пакеты по компонентам
+# Packages per component
 
-# Пакеты окон выбора по семейству дистрибутива.
+# Picker packages per distribution family.
 declare -A PICKER_DNF=(
     [gtk]="gtk4 python3-gobject"
 )
@@ -136,23 +136,23 @@ declare -A PICKER_APT=(
 )
 
 # ---------------------------------------------------------------------------
-# Выбор компонентов
+# Component selection
 
-# Порядок и подписи пунктов меню. Обёртка — всегда, поэтому в списке её нет.
+# Order and labels of menu items. The wrapper is always installed, so it is not in the list.
 MENU_KEYS=(engine gtk)
 declare -A CHOSEN=()
 
 short_of() {
     case "$1" in
-        engine) echo "движок linux-wallpaperengine" ;;
-        gtk) echo "окно выбора на GTK 4" ;;
+        engine) echo "linux-wallpaperengine engine" ;;
+        gtk) echo "GTK 4 picker" ;;
     esac
 }
 
 label_of() {
     case "$1" in
-        engine) echo "Движок linux-wallpaperengine — сборка из engine-src (CEF ~1 ГБ, 10–30 минут). Без него обои не показываются." ;;
-        gtk) echo "Окно выбора на GTK 4 — основное, нативно на Wayland (gtk4, python3-gobject)" ;;
+        engine) echo "linux-wallpaperengine engine — built from engine-src (CEF ~1 GB, 10–30 minutes). Wallpapers are not shown without it." ;;
+        gtk) echo "GTK 4 picker — the main UI, native on Wayland (gtk4, python3-gobject)" ;;
     esac
 }
 
@@ -166,7 +166,7 @@ set_defaults() {
     CHOSEN[gtk]=1
 }
 
-# --components: список из engine, gtk, tk; либо all, none.
+# --components: a list of engine, gtk, tk; or all, none.
 apply_components_arg() {
     local item
     for item in "${MENU_KEYS[@]}"; do CHOSEN[$item]=0; done
@@ -177,32 +177,32 @@ apply_components_arg() {
             none) ;;
             engine|gtk) CHOSEN[$item]=1 ;;
             picker-gtk) CHOSEN[gtk]=1 ;;
-            *) die "Неизвестный компонент: $item (нужны engine, gtk, all, none)" ;;
+            *) die "Unknown component: $item (expected engine, gtk, all, none)" ;;
         esac
     done
 }
 
 print_menu() {
     echo
-    echo "  Что установить ${C_DIM}(обёртка wpe-linux ставится всегда)${C_RESET}:"
+    echo "  What to install ${C_DIM}(the wallora wrapper is always installed)${C_RESET}:"
     local i=1 key mark
     for key in "${MENU_KEYS[@]}"; do
         mark=" "; [[ "${CHOSEN[$key]}" == "1" ]] && mark="x"
         printf '  %s%d)%s [%s] %s\n' "$C_CYAN" "$i" "$C_RESET" "$mark" "$(label_of "$key")"
         if [[ "$key" == "engine" ]] && engine_installed && [[ "$FORCE_REBUILD" == "0" ]]; then
-            printf '      %s%s%s\n' "$C_DIM" "движок уже установлен в $ENGINE_DIR — сборка не нужна (--rebuild пересоберёт)" "$C_RESET"
+            printf '      %s%s%s\n' "$C_DIM" "engine already installed in $ENGINE_DIR — no build needed (--rebuild will rebuild it)" "$C_RESET"
         fi
         i=$((i + 1))
     done
     echo
-    echo "  ${C_DIM}Номера через пробел переключают пункт; Enter — далее; a — все; n — ничего.${C_RESET}"
+    echo "  ${C_DIM}Numbers separated by spaces toggle an item; Enter — continue; a — all; n — none.${C_RESET}"
 }
 
 interactive_select() {
     while true; do
         print_menu
         local line=""
-        read -r -p "> " line || die "Ввод прерван"
+        read -r -p "> " line || die "Input aborted"
         case "$line" in
             "") return 0 ;;
             a|A) for key in "${MENU_KEYS[@]}"; do CHOSEN[$key]=1; done ;;
@@ -221,22 +221,22 @@ interactive_select() {
 
 summary() {
     echo
-    echo "  ${C_BOLD}Будет установлено:${C_RESET}"
-    ok "обёртка wpe-linux (CLI, демон, сервис)"
+    echo "  ${C_BOLD}Will be installed:${C_RESET}"
+    ok "wallora wrapper (CLI, daemon, service)"
     local key
     for key in "${MENU_KEYS[@]}"; do
         [[ "${CHOSEN[$key]}" == "1" ]] && ok "$(short_of "$key")"
     done
     if [[ "${CHOSEN[engine]}" == "0" ]] && ! engine_installed; then
-        warn "Движок не выбран и не установлен: обои показываться не будут. Выберите его позже: ./install.sh --components engine"
+        warn "Engine is not selected and not installed: wallpapers will not be shown. Select it later with: ./install.sh --components engine"
     fi
     if [[ "${CHOSEN[gtk]}" == "0" ]]; then
-        warn "Ни одно окно выбора не выбрано: пикер не откроется (команды apply, status и т. д. работают)."
+        warn "No picker window is selected: the picker will not open (apply, status, etc. still work)."
     fi
 }
 
 banner
-step 1 7 "Выбор компонентов"
+step 1 7 "Component selection"
 if [[ -n "$COMPONENTS_ARG" ]]; then
     set_defaults
     apply_components_arg
@@ -247,56 +247,56 @@ else
     interactive_select
 fi
 
-# Окно выбора по умолчанию: единственное окно — GTK 4. Записывается в конфиг (ui.picker).
+# Default picker: the only picker is GTK 4. Written to the config (ui.picker).
 PICKER_DEFAULT=""
 if [[ "${CHOSEN[gtk]}" == "1" ]]; then PICKER_DEFAULT="gtk"; fi
 
 summary
 echo
 if [[ "$ASSUME_YES" == "0" && -t 0 && -z "$COMPONENTS_ARG" ]]; then
-    read -r -p "Продолжить? [Y/n] " answer || answer="n"
-    case "${answer:-y}" in y|Y|д|Д|"") ;; *) echo "Отменено."; exit 0 ;; esac
+    read -r -p "Continue? [Y/n] " answer || answer="n"
+    case "${answer:-y}" in y|Y|"") ;; *) echo "Cancelled."; exit 0 ;; esac
 fi
 
-# Сборка движка нужна, если он выбран и либо его нет, либо просят пересборку.
+# The engine build is needed if it is selected and either missing or a rebuild was requested.
 BUILD_ENGINE=0
 if [[ "${CHOSEN[engine]}" == "1" ]] && { [[ "$FORCE_REBUILD" == "1" ]] || ! engine_installed; }; then
     BUILD_ENGINE=1
 fi
 
 # ---------------------------------------------------------------------------
-# 1. Системные пакеты по выбору
+# 1. System packages for the selection
 
 install_packages() {
     local family="$1"; shift
     local packages=("$@")
     [[ ${#packages[@]} -gt 0 ]] || return 0
     if [[ "$DO_DEPS" != "1" ]]; then
-        say "Пакеты пропущены (--no-deps): ${packages[*]}"
+        say "Packages skipped (--no-deps): ${packages[*]}"
         return 0
     fi
     case "$family" in
         dnf)
-            say "Ставлю пакеты (dnf): ${packages[*]}"
+            say "Installing packages (dnf): ${packages[*]}"
             run $SUDO dnf -y install --setopt=install_weak_deps=False "${packages[@]}"
             ;;
         apt)
-            say "Ставлю пакеты (apt): ${packages[*]}"
+            say "Installing packages (apt): ${packages[*]}"
             run $SUDO apt-get install -y "${packages[@]}"
             ;;
     esac
 }
 
-step 2 7 "Системные пакеты"
+step 2 7 "System packages"
 if [[ "$DO_DEPS" == "1" && "$PKG_FAMILY" == "dnf" ]]; then
     if [[ "$DRY_RUN" == "0" ]] && ! command -v patch >/dev/null 2>&1; then
-        say "Ставлю patch (нужен для патчей)"
+        say "Installing patch (needed for patches)"
         run $SUDO dnf -y install patch
     fi
 fi
 
 if [[ "$PKG_FAMILY" == "apt" && "$DO_DEPS" == "1" && "$DRY_RUN" == "0" ]]; then
-    say "Обновляю список пакетов (apt)"
+    say "Updating package list (apt)"
     run $SUDO apt-get update -qq
 fi
 
@@ -306,7 +306,7 @@ for key in gtk; do
     case "$PKG_FAMILY" in
         dnf) read -r -a pkgs <<< "${PICKER_DNF[$key]}" ;;
         apt) read -r -a pkgs <<< "${PICKER_APT[$key]}" ;;
-        *) pkgs=(); warn "Не Fedora и не Debian/Ubuntu: установите вручную пакеты для окна $key." ;;
+        *) pkgs=(); warn "Not Fedora or Debian/Ubuntu: install the packages for the $key picker manually." ;;
     esac
     PICKER_PACKAGES+=("${pkgs[@]}")
 done
@@ -317,63 +317,63 @@ fi
 if [[ "$BUILD_ENGINE" == "1" && "$DO_DEPS" == "1" ]]; then
     if [[ "$PKG_FAMILY" == "dnf" ]]; then
         install_packages dnf "${ENGINE_BUILD_PACKAGES[@]}"
-        say "Подключаю RPM Fusion и ставлю mpv/libavcodec"
+        say "Enabling RPM Fusion and installing mpv/libavcodec"
         dnf_install_rpmfusion_codecs
     else
-        warn "Пакеты для сборки движка автоматически ставятся только на Fedora. Нужны пакеты из INSTALL.md (раздел 1)."
+        warn "Engine build packages are installed automatically on Fedora only. You need the system packages from README.md (section 'System packages (Fedora)')."
     fi
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Патчи из patches/
+# 2. Patches from patches/
 
-step 3 7 "Патчи"
+step 3 7 "Patches"
 if [[ "$DRY_RUN" == "1" ]]; then
-    dry "Применяю патчи из patches/"
+    dry "Applying patches from patches/"
 else
-    say "Применяю патчи из patches/"
+    say "Applying patches from patches/"
     "$ROOT/patches/apply.sh"
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Движок
+# 3. Engine
 
-step 4 7 "Движок"
+step 4 7 "Engine"
 if [[ "${CHOSEN[engine]}" == "1" && "$BUILD_ENGINE" == "0" ]]; then
-    say "Движок уже установлен, сборку пропускаю: $ENGINE_DIR/linux-wallpaperengine"
+    say "Engine already installed, skipping the build: $ENGINE_DIR/linux-wallpaperengine"
 elif [[ "$BUILD_ENGINE" == "1" ]]; then
-    say "Собираю движок (первый раз долго: CEF ~1 ГБ)"
+    say "Building the engine (the first build takes a long time: CEF ~1 GB)"
     run cmake -S "$ENGINE_SRC" -B "$ENGINE_SRC/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     run cmake --build "$ENGINE_SRC/build" -j"$JOBS"
     if [[ "$DRY_RUN" == "0" ]]; then
         [[ -x "$ENGINE_SRC/build/output/linux-wallpaperengine" ]] \
-            || die "Сборка не дала build/output/linux-wallpaperengine. Пришлите лог сборки."
+            || die "Build did not produce build/output/linux-wallpaperengine. Please send the build log."
         if [[ -e "$ENGINE_DIR" ]]; then
             BACKUP="${ENGINE_DIR%/}-backup-$(date +%Y%m%d-%H%M%S)"
-            say "Старый движок переношу: $BACKUP"
+            say "Moving the old engine to: $BACKUP"
             mv "$ENGINE_DIR" "$BACKUP"
         fi
-        say "Устанавливаю движок в $ENGINE_DIR"
+        say "Installing the engine to $ENGINE_DIR"
         mkdir -p "$ENGINE_DIR"
         cp -a "$ENGINE_SRC/build/output/." "$ENGINE_DIR/"
         cp -a "$ENGINE_SRC/build/lib/"libkissfft* "$ENGINE_DIR/" 2>/dev/null || true
         chmod +x "$ENGINE_DIR/linux-wallpaperengine"
     else
-        dry "копирую движок в $ENGINE_DIR"
+        dry "copying the engine to $ENGINE_DIR"
     fi
 else
-    say "Движок не выбран, пропускаю (--components engine, чтобы добавить)"
+    say "Engine not selected, skipping (use --components engine to add it)"
 fi
 
 if [[ "$DRY_RUN" == "0" ]] && ! engine_installed; then
-    die "Движок не найден в $ENGINE_DIR. Выберите движок в списке или запустите: ./install.sh --components engine,gtk"
+    die "Engine not found in $ENGINE_DIR. Select the engine in the list or run: ./install.sh --components engine,gtk"
 fi
 
 # ---------------------------------------------------------------------------
-# 4. Обёртка wpe-linux (движок уже на месте, поэтому --skip-engine)
+# 4. wallora wrapper (the engine is already in place, hence --skip-engine)
 
-step 5 7 "Обёртка wpe-linux"
-say "Устанавливаю wpe-linux"
+step 5 7 "wallora wrapper"
+say "Installing wallora"
 WRAP_ARGS=(--skip-engine --engine-dir "$ENGINE_DIR" --no-picker-deps)
 [[ "$DO_DEPS" == "1" ]] && WRAP_ARGS+=(--install-deps)
 if [[ "$DRY_RUN" == "1" ]]; then
@@ -383,11 +383,11 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step 6 7 "Настройки"
-# 5. render_scale в конфиг
+step 6 7 "Settings"
+# 5. render_scale into the config
 
 if [[ -n "$RENDER_SCALE" ]]; then
-    say "Пишу render_scale=$RENDER_SCALE в $CONFIG_FILE"
+    say "Writing render_scale=$RENDER_SCALE to $CONFIG_FILE"
     if [[ "$DRY_RUN" == "0" ]]; then
         mkdir -p "$(dirname "$CONFIG_FILE")"
         python3 - "$CONFIG_FILE" "$RENDER_SCALE" <<'PY'
@@ -406,10 +406,10 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
-# 5b. Окно выбора по умолчанию в конфиг (ui.picker)
+# 5b. Default picker into the config (ui.picker)
 
 if [[ -n "$PICKER_DEFAULT" ]]; then
-    say "Окно выбора по умолчанию: $PICKER_DEFAULT (ui.picker в $CONFIG_FILE)"
+    say "Default picker: $PICKER_DEFAULT (ui.picker in $CONFIG_FILE)"
     if [[ "$DRY_RUN" == "0" ]]; then
         mkdir -p "$(dirname "$CONFIG_FILE")"
         python3 - "$CONFIG_FILE" "$PICKER_DEFAULT" <<'PY'
@@ -428,37 +428,37 @@ PY
 fi
 
 # ---------------------------------------------------------------------------
-# 6. Запуск
+# 6. Start
 
-step 7 7 "Запуск"
+step 7 7 "Start"
 if [[ "$START" == "1" ]]; then
-    say "Запускаю wpe-linux"
+    say "Starting wallora"
     if [[ "$DRY_RUN" == "1" ]]; then
-        dry "$HOME/.local/bin/wpe-linux start"
+        dry "$HOME/.local/bin/wallora start"
     else
-        "$HOME/.local/bin/wpe-linux" start || say "Демон не запустился: смотрите ~/.local/state/wpe-linux/logs/daemon.log"
+        "$HOME/.local/bin/wallora" start || say "The daemon did not start: see ~/.local/state/wallora/logs/daemon.log"
     fi
 else
-    say "Запуск пропущен (добавьте --start, чтобы запустить сразу)"
+    say "Start skipped (add --start to start right away)"
 fi
 
 if [[ "$DRY_RUN" == "1" ]]; then
     echo
-    ok "Проверка (--dry-run) завершена: ничего не установлено."
+    ok "Check (--dry-run) finished: nothing was installed."
     exit 0
 fi
 
 echo
 rule 40 | sed "s/^/  ${C_GREEN}/;s/$/${C_RESET}/"
-printf '  %s%s Готово%s\n' "$C_BOLD$C_GREEN" "$S_OK" "$C_RESET"
+printf '  %s%s Done%s\n' "$C_BOLD$C_GREEN" "$S_OK" "$C_RESET"
 echo
 kv() { printf '  %s%s%s  %s\n' "$C_DIM" "$1" "$C_RESET" "$2"; }
-kv "движок:      " "$ENGINE_DIR/linux-wallpaperengine"
-kv "конфиг:      " "$CONFIG_FILE"
-kv "render_scale:" "${RENDER_SCALE:-не менялся}"
+kv "engine:       " "$ENGINE_DIR/linux-wallpaperengine"
+kv "config:       " "$CONFIG_FILE"
+kv "render_scale:" "${RENDER_SCALE:-unchanged}"
 windows=""
 [[ "${CHOSEN[gtk]}" == "1" ]] && windows="GTK 4"
-kv "окна:        " "$windows"
-kv "по умолчанию:" "${PICKER_DEFAULT:-не выбрано}  (сменить: ui.picker в конфиге или WPE_PICKER=gtk)"
-kv "лог демона:  " "~/.local/state/wpe-linux/logs/daemon.log"
+kv "windows:      " "$windows"
+kv "default:      " "${PICKER_DEFAULT:-not selected}  (change: ui.picker in the config or WPE_PICKER=gtk)"
+kv "daemon log:  " "~/.local/state/wallora/logs/daemon.log"
 echo
