@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 
+from .i18n import tr
 from .steam import discover as discover_steam
 
 _ID_RE = re.compile(r"(?:[?&]id=|CommunityFilePage/|sharedfiles/filedetails/\?id=)(\d+)")
@@ -68,14 +69,14 @@ def open_workshop_item(text: str) -> tuple[bool, str]:
     """Open the item in Steam. Returns (ok, message for the user)."""
     item_id = parse_workshop_id(text)
     if item_id is None:
-        return False, "Не удалось найти id. Вставьте id Workshop или ссылку вида steamcommunity.com/sharedfiles/filedetails/?id=…"
+        return False, tr("Не удалось найти id. Вставьте id Workshop или ссылку вида steamcommunity.com/sharedfiles/filedetails/?id=…")
     steam = discover_steam()
     if item_id in steam.installed:
-        return True, f"Уже установлено: {item_id}. Выберите его в списке."
+        return True, tr("Уже установлено: {id}. Выберите его в списке.").format(id=item_id)
     if item_id in steam.subscribed:
-        return True, f"Вы уже подписаны на {item_id}; Steam скачивает его."
+        return True, tr("Вы уже подписаны на {id}; Steam скачивает его.").format(id=item_id)
     url = f"steam://url/CommunityFilePage/{item_id}"
     if not _launch_steam(url):
-        return False, ("Не удалось запустить Steam. Установите Steam (обычный или Flatpak) "
-                       f"или откройте ссылку вручную: {url}")
-    return True, f"Открыл {item_id} в Steam. Нажмите «Подписаться» — Steam скачает обои сам."
+        return False, tr("Не удалось запустить Steam. Установите Steam (обычный или Flatpak) "
+                         "или откройте ссылку вручную: {url}").format(url=url)
+    return True, tr("Открыл {id} в Steam. Нажмите «Подписаться» — Steam скачает обои сам.").format(id=item_id)

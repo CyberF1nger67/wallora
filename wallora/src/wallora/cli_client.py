@@ -1,7 +1,7 @@
 """Client side of the CLI: talks to the daemon and prints results.
 
 Colours, the auto-start helper, the JSON request wrapper and the table
-printers.  Command handlers live in ``cli.py``.
+printers.  Command handlers live in the ``cli_*`` modules.
 """
 
 from __future__ import annotations

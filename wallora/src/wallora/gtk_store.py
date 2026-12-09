@@ -8,10 +8,12 @@ get the same width within a group, height CONTROL_H.
 from __future__ import annotations
 from .i18n import tr
 
+import time
 from typing import Any, Callable
 
 from . import theme
 from . import workshop_store as store
+from .gtk_store_widgets import StoreCard, hairline_vertical, make_chip, make_grid, make_label, make_section
 from .gtk_common import (
     CARD_W,
     dropdown_from_strings,
@@ -34,36 +36,15 @@ from .gtk_common import (
 
 PAGE_SIZE = 24
 INSTALL_CHECK_SECONDS = 10
+# After this long without the item appearing, the user has most likely not subscribed: stop polling.
+PENDING_TIMEOUT_SECONDS = 30 * 60
 CHIP_COLUMN_W = (FILTER_W - 44) // 2  # two chips in a row inside the filter column
 # The status row always takes this space, even when empty: otherwise the card changes height
 # when "Downloading..." appears, and the Download button moves down.
 STATUS_H = 18
-
-class _Card:
-    """Widgets of one Workshop card and its state."""
-
-    def __init__(self, item: dict[str, Any], box, picture, status, button) -> None:
-        self.item = item
-        self.box = box
-        self.picture = picture
-        self.status = status
-        self.button = button
-        self.installed = False
-        self.pending = False
-
-    def refresh(self) -> None:
-        if self.installed:
-            text, css = tr("✓ Уже в библиотеке"), "good"
-        elif self.pending:
-            text, css = tr("Скачивается в Steam…"), "accent"
-        else:
-            text, css = "", "muted"
-        self.status.set_text(text)
-        for name in ("good", "accent", "muted"):
-            self.status.remove_css_class(name)
-        self.status.add_css_class(css)
-        self.button.set_label(tr("В библиотеке") if self.installed else tr("Скачать"))
-        self.button.set_sensitive(not self.installed)
+# Pager sizes are fixed, not measured: equal_controls() measures before the theme CSS is
+# applied, so the arrows and the field could come out with different sizes.
+PAGER_ENTRY_W = 76
 
 
 class StoreView:
@@ -79,10 +60,11 @@ class StoreView:
         self._type_key = "any"
         self._installed: set[str] = set()
         self._pending: set[str] = set()
-        self._cards: dict[str, _Card] = {}
+        self._pending_since: dict[str, float] = {}
+        self._cards: dict[str, StoreCard] = {}
         self._textures: dict[str, Any] = {}
         self._checker_id = 0
-        self._sort_keys = [key for key, _label, _qt in store.SORTS]
+        self._sort_keys = [key for key, make_label, _qt in store.SORTS]
 
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.root.append(self._build_top())
@@ -102,7 +84,7 @@ class StoreView:
 
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        titles.append(_label(tr("Магазин Workshop"), "brand"))
+        titles.append(make_label(tr("Магазин Workshop"), "brand"))
         titles.append(muted_label(tr("Тысячи обоев из Steam")))
         row.append(titles)
         spacer = Gtk.Box()
@@ -167,7 +149,7 @@ class StoreView:
         self.empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.empty.set_valign(Gtk.Align.CENTER)
         self.empty.set_halign(Gtk.Align.CENTER)
-        self.empty_title = _label("", "heading")
+        self.empty_title = make_label("", "heading")
         self.empty_text = muted_label("", wrap=True)
         self.empty_text.set_justify(Gtk.Justification.CENTER)
         self.empty.append(self.empty_title)
@@ -184,14 +166,14 @@ class StoreView:
         panel.set_margin_start(8)
         panel.set_margin_end(14)  # room for the scrollbar
         panel.set_margin_top(4)
-        panel.append(_label(tr("Фильтры"), "heading"))
+        panel.append(make_label(tr("Фильтры"), "heading"))
 
-        panel.append(_section(tr("Тип")))
+        panel.append(make_section(tr("Тип")))
         self._type_buttons: list[tuple[str, Gtk.ToggleButton]] = []
-        grid = _grid()
+        grid = make_grid()
         first = None
         for index, (key, label, _tag) in enumerate(store.TYPE_TAGS):
-            button = _chip(label)
+            button = make_chip(label)
             if first is None:
                 first = button
             else:
@@ -203,28 +185,28 @@ class StoreView:
         equal_controls([b for _k, b in self._type_buttons], limit=CHIP_COLUMN_W)
         panel.append(grid)
 
-        panel.append(_section(tr("Период")))
+        panel.append(make_section(tr("Период")))
         self.period = dropdown_from_strings([label for _k, label, _d in store.PERIODS])
         self.period.connect("notify::selected", lambda _d, _p: self.reload())
         self.period.set_hexpand(True)
         panel.append(self.period)
 
-        panel.append(_section(tr("Жанры")))
+        panel.append(make_section(tr("Жанры")))
         self._genre_buttons: dict[str, Gtk.ToggleButton] = {}
-        grid = _grid()
+        grid = make_grid()
         for index, genre in enumerate(store.GENRE_TAGS):
-            button = _chip(genre)
+            button = make_chip(genre)
             button.connect("toggled", self._on_genre_toggled)
             grid.attach(button, index % 2, index // 2, 1, 1)
             self._genre_buttons[genre] = button
         equal_controls(list(self._genre_buttons.values()), limit=CHIP_COLUMN_W)
         panel.append(grid)
 
-        panel.append(_section(tr("Содержимое")))
+        panel.append(make_section(tr("Содержимое")))
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         row.set_valign(Gtk.Align.CENTER)
         row.set_size_request(-1, 36)
-        row.append(_label(tr("Скрыть 18+")))
+        row.append(make_label(tr("Скрыть 18+")))
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
         row.append(spacer)
@@ -241,27 +223,53 @@ class StoreView:
         return panel
 
     def _build_pager(self) -> Gtk.Widget:
-        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        # CenterBox keeps the controls in the middle of the bar; the Steam key button
+        # sits at the end and does not push them off-centre.
+        bar = Gtk.CenterBox()
         bar.set_margin_start(26)
         bar.set_margin_end(26)
         bar.set_margin_top(12)
         bar.set_margin_bottom(12)
-        self.prev_button = make_button(tr("Назад"), icon="go-previous-symbolic")
+
+        self.prev_button = self._pager_arrow("go-previous-symbolic", tr("Назад"))
         self.prev_button.connect("clicked", lambda _b: self._turn(-1))
-        self.next_button = make_button(tr("Дальше"), icon="go-next-symbolic")
+        self.next_button = self._pager_arrow("go-next-symbolic", tr("Дальше"))
         self.next_button.connect("clicked", lambda _b: self._turn(1))
-        equal_controls([self.prev_button, self.next_button], limit=None)
-        bar.append(self.prev_button)
-        self.page_label = muted_label("")
-        bar.append(self.page_label)
-        bar.append(self.next_button)
-        spacer = Gtk.Box()
-        spacer.set_hexpand(True)
-        bar.append(spacer)
+
+        self.page_entry = Gtk.Entry()
+        self.page_entry.add_css_class("pager-field")
+        self.page_entry.set_size_request(PAGER_ENTRY_W, theme.CONTROL_H)
+        self.page_entry.set_width_chars(4)
+        self.page_entry.set_max_width_chars(5)
+        self.page_entry.set_alignment(0.5)
+        self.page_entry.set_input_purpose(Gtk.InputPurpose.DIGITS)
+        self.page_entry.set_valign(Gtk.Align.CENTER)
+        self.page_entry.set_tooltip_text(tr("Введите номер страницы и нажмите Enter"))
+        self.page_entry.connect("activate", lambda _e: self._go_to_entered_page())
+
+        page_label = muted_label(tr("Страница"))
+        page_label.set_valign(Gtk.Align.CENTER)
+        middle = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=theme.BUTTON_GAP)
+        middle.set_valign(Gtk.Align.CENTER)
+        middle.append(self.prev_button)
+        middle.append(page_label)
+        middle.append(self.page_entry)
+        middle.append(self.next_button)
+        bar.set_center_widget(middle)
+
         key_button = make_button(tr("Ключ Steam"), "ghost")
         key_button.connect("clicked", lambda _b: self.open_key_dialog())
-        bar.append(key_button)
+        bar.set_end_widget(key_button)
         return bar
+
+    @staticmethod
+    def _pager_arrow(icon: str, tooltip: str) -> Gtk.Button:
+        button = Gtk.Button.new_from_icon_name(icon)
+        button.add_css_class("pager-arrow")
+        button.set_size_request(theme.CONTROL_H, theme.CONTROL_H)
+        button.set_tooltip_text(tooltip)
+        button.set_valign(Gtk.Align.CENTER)
+        return button
 
     # ----- filters -----------------------------------------------------
 
@@ -309,7 +317,21 @@ class StoreView:
         self._page += delta
         self._load()
 
+    def _go_to_entered_page(self) -> None:
+        """Jump to the page number typed in the pager field."""
+        text = self.page_entry.get_text().strip()
+        try:
+            target = int(text)
+        except ValueError:
+            target = 0
+        if self._busy or target < 1 or target == self._page:
+            self.page_entry.set_text(str(self._page))  # not a valid jump: restore the number
+            return
+        self._page = target
+        self._load()
+
     def _load(self) -> None:
+        self.page_entry.set_text(str(self._page))
         key = store.api_key()
         self._request_id += 1
         request_id = self._request_id
@@ -325,7 +347,6 @@ class StoreView:
         page = self._page
         self._busy = True
         self.status.set_text(tr("Загрузка…"))
-        self.page_label.set_text(f"{tr('Страница ')}{page}")
 
         def work() -> tuple[list[dict[str, Any]], set[str]]:
             items = store.fetch_page(key, search, sort, page, **filters)
@@ -391,7 +412,7 @@ class StoreView:
         self.stack.set_visible_child_name("items")
         self._load_thumbnails(items, self._request_id)
 
-    def _make_card(self, item: dict[str, Any]) -> _Card:
+    def _make_card(self, item: dict[str, Any]) -> StoreCard:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         box.set_size_request(CARD_W, -1)
         box.set_halign(Gtk.Align.START)
@@ -416,7 +437,7 @@ class StoreView:
         box.append(button)
 
         title = item.get("title") or tr("Без названия")
-        title_label = _label(title, "card-title")
+        title_label = make_label(title, "card-title")
         title_label.set_ellipsize(Pango.EllipsizeMode.END)
         title_label.set_max_width_chars(26)
         title_label.set_margin_top(8)
@@ -434,7 +455,7 @@ class StoreView:
         status.set_ellipsize(Pango.EllipsizeMode.END)
         status.set_size_request(-1, STATUS_H)
         box.append(status)
-        return _Card(item, box, picture, status, button)
+        return StoreCard(item, box, picture, status, button)
 
     def _load_thumbnails(self, items: list[dict[str, Any]], request_id: int) -> None:
         size = (CARD_W - 4, THUMB_H - 4)
@@ -469,6 +490,7 @@ class StoreView:
             card = self._cards.get(item_id)
             if ok and item_id not in self._installed:
                 self._pending.add(item_id)
+                self._pending_since[item_id] = time.monotonic()
                 if card is not None:
                     card.pending = True
                     card.refresh()
@@ -481,7 +503,26 @@ class StoreView:
             return
         self._checker_id = GLib.timeout_add_seconds(INSTALL_CHECK_SECONDS, self._check_installed)
 
+    def _forget_pending(self, item_id: str) -> None:
+        """Takes an item out of the pending set and resets its card."""
+        self._pending.discard(item_id)
+        self._pending_since.pop(item_id, None)
+        card = self._cards.get(item_id)
+        if card is not None:
+            card.pending = False
+            card.refresh()
+
+    def _expire_pending(self) -> None:
+        """Gives up on items that never showed up in the library."""
+        now = time.monotonic()
+        for item_id in list(self._pending):
+            if now - self._pending_since.get(item_id, now) < PENDING_TIMEOUT_SECONDS:
+                continue
+            self._forget_pending(item_id)
+            self._on_status(tr("Не дождался установки {id}. Нажмите «Скачать» ещё раз, когда подпишетесь.").format(id=item_id))
+
     def _check_installed(self) -> bool:
+        self._expire_pending()
         if not self._pending:
             self._checker_id = 0
             return False
@@ -491,11 +532,10 @@ class StoreView:
                 return
             finished = self._pending & installed
             for item_id in finished:
-                self._pending.discard(item_id)
+                self._forget_pending(item_id)
                 self._installed.add(item_id)
                 card = self._cards.get(item_id)
                 if card is not None:
-                    card.pending = False
                     card.installed = True
                     card.refresh()
             if finished:
@@ -507,7 +547,7 @@ class StoreView:
     # ----- Steam key ---------------------------------------------------
 
     def open_key_dialog(self) -> None:
-        from .gtk_dialogs import open_key_window
+        from .gtk_steam import open_key_window
 
         open_key_window(self.root, self.reload)
 
@@ -518,46 +558,3 @@ class StoreView:
             self._checker_id = 0
 
 
-def _label(text: str, css: str | None = None) -> Gtk.Label:
-    label = Gtk.Label(label=text, xalign=0)
-    if css:
-        label.add_css_class(css)
-    return label
-
-
-def _section(title: str) -> Gtk.Widget:
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
-    box.set_margin_top(14)
-    box.set_margin_bottom(7)
-    box.append(hairline())
-    label = Gtk.Label(label=title.upper(), xalign=0)
-    label.add_css_class("section")
-    label.set_margin_top(8)
-    box.append(label)
-    return box
-
-
-def _grid() -> Gtk.Grid:
-    grid = Gtk.Grid()
-    grid.set_row_spacing(6)
-    grid.set_column_spacing(6)
-    grid.set_column_homogeneous(True)
-    return grid
-
-
-def _chip(text: str) -> Gtk.ToggleButton:
-    button = Gtk.ToggleButton(label=text)
-    button.add_css_class("chip")
-    label = button.get_child()
-    if isinstance(label, Gtk.Label):  # without this, the label keeps the button from becoming narrower
-        label.set_ellipsize(Pango.EllipsizeMode.END)
-        label.set_max_width_chars(1)
-    button.set_tooltip_text(text)
-    return button
-
-
-def hairline_vertical() -> Gtk.Widget:
-    line = Gtk.Box()
-    line.add_css_class("hairline")
-    line.set_size_request(1, -1)
-    return line

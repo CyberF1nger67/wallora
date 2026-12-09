@@ -155,8 +155,10 @@ class Daemon:
             self.processes.clear()
             self.specs.clear()
             self._sweep_strays("shutdown", keep=set())
-            self.retirement._wait_retired(10.0)
-            self._wait_for_renderers_gone(5.0)
+        # Waiting for renderers to exit can take seconds. The loop has stopped and the
+        # control server is down, so nothing else needs the lock while we wait.
+        self.retirement._wait_retired(10.0)
+        self._wait_for_renderers_gone(5.0)
         try:
             paths.pid_file().unlink()
         except OSError:
@@ -190,9 +192,6 @@ class Daemon:
 
     def request_stop(self, *_) -> None:
         self.stopped.set()
-
-    # ------------------------------------------------------------------
-    # refresh
 
     # ------------------------------------------------------------------
     # reconciliation
@@ -285,90 +284,95 @@ class Daemon:
         should_pause = self._system_paused()
 
         for display in self.displays:
-            name = display.name
-            ref = self.config.assignment(name)
-            if not ref:
-                existing = self.processes.pop(name, None)
-                if existing:
-                    self.retirement._retire(existing)
-                self.specs.pop(name, None)
-                self.errors.pop(name, None)
-                continue
-            try:
-                wallpaper = self.catalog.resolve(ref)
-                settings = self.config.effective(name)
-                if self.power.battery_limited:
-                    limit = int(self.config.engine.get("battery_fps") or 15)
-                    settings["fps"] = min(int(settings.get("fps") or 30), max(1, limit))
-                spec = engine_mod.build_spec(wallpaper, display, settings, self.config, self.steam)
-            except (CatalogError, EngineError) as exc:
-                if self.catalog.is_updating(ref) and self.processes.get(name) is not None:
-                    # Steam is rewriting this Workshop item; the renderer already
-                    # running keeps the picture.  It is rebuilt when the files return.
-                    continue
-                self.errors[name] = str(exc)
-                existing = self.processes.pop(name, None)
-                if existing:
-                    self.retirement._retire(existing)
-                self.specs.pop(name, None)
-                continue
+            self._reconcile_display(display, should_pause, reason)
+
+    def _reconcile_display(self, display, should_pause: bool, reason: str) -> None:
+        """Bring one output in line with its assignment: start, update, pause or stop its renderer."""
+        name = display.name
+        ref = self.config.assignment(name)
+        if not ref:
+            existing = self.processes.pop(name, None)
+            if existing:
+                self.retirement._retire(existing)
+            self.specs.pop(name, None)
             self.errors.pop(name, None)
-            level = self.windows.levels.get(name, "none")
-            action = WindowWatcher.level_action(settings, level)
-            if self.processes.get(name) is None or self.processes[name].spec.fingerprint != spec.fingerprint:
-                LOG.info("display %s: wallpaper %r (%s) at %s", name, wallpaper.title, wallpaper.ref, reason or "reconcile")
-            if action == "unload":
-                # Free the renderer's GPU memory entirely while a fullscreen
-                # window covers this monitor; it starts again when that ends.
-                existing = self.processes.pop(name, None)
-                if existing:
-                    self.retirement._retire(existing)
-                self.specs[name] = spec
-                continue
-            display_pause = should_pause or action == "pause"
-            existing = self.processes.get(name)
-            if existing is not None and existing.alive and existing.spec.fingerprint == spec.fingerprint:
-                if not display_pause:
-                    existing.pause_after = None
-                    if existing.state == "paused":
-                        existing.resume()
-                elif existing.pause_after is None and existing.state != "paused":
-                    existing.pause()
-                self.specs[name] = spec
-                continue
-            # A renderer that must change is replaced by a new object, never restarted
-            # in place: the stopped one may still be shutting down in the background.
-            restarts = 0
-            if existing is not None:
-                restarts = existing.restarts + (0 if existing.alive else 1)
-                self.processes.pop(name, None)
-                if restarts >= 6:
-                    existing.stop()  # rare path: the error message needs the final exit code
-                else:
-                    self.retirement._retire(existing)
-            if existing is not None and restarts >= 6:
-                self.errors[name] = (
-                    f"Renderer repeatedly crashed for {name}; last exit "
-                    f"{existing.last_exit}. Log: {existing.spec.log_path}\n"
-                    f"{existing.tail_log(20)}"
-                )
-                self.specs.pop(name, None)
-                continue
-            process = EngineProcess(spec)
-            process.restarts = restarts
-            try:
-                process.start()
-            except EngineError as exc:
-                self.errors[name] = str(exc)
-                self.processes[name] = process
-                self.specs[name] = spec
-                continue
+            return
+        try:
+            wallpaper = self.catalog.resolve(ref)
+            settings = self.config.effective(name)
+            if self.power.battery_limited:
+                limit = int(self.config.engine.get("battery_fps") or 15)
+                settings["fps"] = min(int(settings.get("fps") or 30), max(1, limit))
+            spec = engine_mod.build_spec(wallpaper, display, settings, self.config, self.steam)
+        except (CatalogError, EngineError) as exc:
+            if self.catalog.is_updating(ref) and self.processes.get(name) is not None:
+                # Steam is rewriting this Workshop item; the renderer already
+                # running keeps the picture.  It is rebuilt when the files return.
+                return
+            self.errors[name] = str(exc)
+            existing = self.processes.pop(name, None)
+            if existing:
+                self.retirement._retire(existing)
+            self.specs.pop(name, None)
+            return
+        self.errors.pop(name, None)
+        level = self.windows.levels.get(name, "none")
+        action = WindowWatcher.level_action(settings, level)
+        if self.processes.get(name) is None or self.processes[name].spec.fingerprint != spec.fingerprint:
+            LOG.info("display %s: wallpaper %r (%s) at %s", name, wallpaper.title, wallpaper.ref, reason or "reconcile")
+        if action == "unload":
+            # Free the renderer's GPU memory entirely while a fullscreen
+            # window covers this monitor; it starts again when that ends.
+            existing = self.processes.pop(name, None)
+            if existing:
+                self.retirement._retire(existing)
+            self.specs[name] = spec
+            return
+        display_pause = should_pause or action == "pause"
+        existing = self.processes.get(name)
+        if existing is not None and existing.alive and existing.spec.fingerprint == spec.fingerprint:
+            if not display_pause:
+                existing.pause_after = None
+                if existing.state == "paused":
+                    existing.resume()
+            elif existing.pause_after is None and existing.state != "paused":
+                existing.pause()
+            self.specs[name] = spec
+            return
+        # A renderer that must change is replaced by a new object, never restarted
+        # in place: the stopped one may still be shutting down in the background.
+        restarts = 0
+        if existing is not None:
+            restarts = existing.restarts + (0 if existing.alive else 1)
+            self.processes.pop(name, None)
+            if restarts >= 6:
+                existing.stop()  # rare path: the error message needs the final exit code
+            else:
+                self.retirement._retire(existing)
+        if existing is not None and restarts >= 6:
+            self.errors[name] = (
+                f"Renderer repeatedly crashed for {name}; last exit "
+                f"{existing.last_exit}. Log: {existing.spec.log_path}\n"
+                f"{existing.tail_log(20)}"
+            )
+            self.specs.pop(name, None)
+            return
+        process = EngineProcess(spec)
+        process.restarts = restarts
+        try:
+            process.start()
+        except EngineError as exc:
+            self.errors[name] = str(exc)
             self.processes[name] = process
             self.specs[name] = spec
-            if display_pause:
-                # Let the renderer draw a frame first; freezing it before that
-                # leaves the monitor blank until the pause ends.
-                process.pause_after = time.monotonic() + RESUME_WARMUP
+            return
+        self.processes[name] = process
+        self.specs[name] = spec
+        if display_pause:
+            # Let the renderer draw a frame first; freezing it before that
+            # leaves the monitor blank until the pause ends.
+            process.pause_after = time.monotonic() + RESUME_WARMUP
+
 
     def _settle_pauses(self, now: float) -> None:
         """Freeze renderers whose warm-up after a (re)start has passed."""

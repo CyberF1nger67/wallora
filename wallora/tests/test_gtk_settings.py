@@ -36,7 +36,7 @@ class SettingsRequest:
 @unittest.skipUnless(HAVE_GTK and HAVE_DISPLAY, "needs GTK 4 and a display")
 class GlobalSettingsTests(unittest.TestCase):
     def setUp(self) -> None:
-        from wallora.gtk_dialogs import GlobalSettingsWindow
+        from wallora.gtk_settings import GlobalSettingsWindow
 
         self.request = SettingsRequest()
         self.saved_results: list[dict] = []
@@ -106,7 +106,7 @@ class GlobalSettingsTests(unittest.TestCase):
                 child = child.get_next_sibling()
             return None
 
-        from wallora.gtk_dialogs import SteamKeyBox
+        from wallora.gtk_steam import SteamKeyBox
 
         self.assertIsNotNone(find(steam, SteamKeyBox))
 

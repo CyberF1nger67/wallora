@@ -303,6 +303,6 @@ def installed_item_ids() -> set[str]:
             for item_id, folder in state.installed.items()
             if (folder / "project.json").is_file()
         }
-    except Exception:  # Steam may be half-written or unreadable; retried on the next poll
+    except Exception:  # Steam may be half-written or unreadable; retried on the next poll (tests rely on any failure giving an empty set)
         LOG.debug("Cannot read installed Steam items", exc_info=True)
         return set()

@@ -92,6 +92,32 @@ class StoreViewTests(unittest.TestCase):
         self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
         self.assertFalse(self.view.next_button.get_sensitive())
 
+    def test_typed_page_number_jumps_to_that_page(self) -> None:
+        self.pages[5] = fake_items(4)
+        self.assertTrue(pump_until(lambda: len(self._cards()) == gtk_store.PAGE_SIZE))
+        self.view.page_entry.set_text("5")
+        self.view.page_entry.emit("activate")
+        self.assertTrue(pump_until(lambda: len(self._cards()) == 4))
+        self.assertEqual(self.view._page, 5)
+        self.assertEqual(self.view.page_entry.get_text(), "5")
+        self.assertTrue(self.view.prev_button.get_sensitive())
+
+    def test_invalid_page_number_restores_current_page(self) -> None:
+        self.assertTrue(pump_until(lambda: len(self._cards()) == gtk_store.PAGE_SIZE))
+        for text in ("abc", "0", "-3", "1"):
+            self.view.page_entry.set_text(text)
+            self.view.page_entry.emit("activate")
+            self.assertEqual(self.view._page, 1)
+            self.assertEqual(self.view.page_entry.get_text(), "1")
+
+    def test_pager_arrows_and_field_share_size(self) -> None:
+        sizes = {self.view.prev_button.get_size_request(), self.view.next_button.get_size_request()}
+        self.assertEqual(sizes, {(theme.CONTROL_H, theme.CONTROL_H)})
+        self.assertEqual(self.view.page_entry.get_size_request()[1], theme.CONTROL_H)
+
+    def test_pager_is_centred_with_key_button_at_end(self) -> None:
+        self.assertIsInstance(self.view.root.get_last_child(), gtk_common.Gtk.CenterBox)
+
     def test_chip_groups_share_width_and_control_height(self) -> None:
         self.assertTrue(pump_until(lambda: len(self._cards()) > 0))
         type_buttons = [b for _k, b in self.view._type_buttons]

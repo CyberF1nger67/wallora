@@ -10,6 +10,8 @@ from .i18n import tr
 
 import os
 import threading
+from pathlib import Path
+from string import Template
 from concurrent.futures import Executor, ThreadPoolExecutor
 from typing import Any, Callable
 
@@ -28,6 +30,8 @@ try:  # GTK is required for the picker; without it the picker reports an error.
 except (ImportError, ValueError) as exc:  # no PyGObject or GTK 4
     Gdk = Gio = GdkPixbuf = GLib = Gtk = Pango = None  # type: ignore[assignment]
     GTK_ERROR = str(exc)
+
+_CSS_PATH = Path(__file__).with_name("gtk_theme.css")
 
 # Card and preview sizes.
 CARD_W = 238
@@ -54,109 +58,26 @@ def display_problem() -> str | None:
 
 
 def css_text() -> str:
-    """Theme: colors and sizes from theme.py."""
+    """Theme: CSS from gtk_theme.css with colors and sizes from theme.py.
+
+    Placeholders ${NAME} are filled from theme values. In GTK, min-height only sets the
+    inner area: the border (1px top and bottom) and the vertical padding are added on top,
+    so the full CONTROL_H height is reached by subtracting the border (INNER).
+    """
     t = theme
-    h = t.CONTROL_H
-    # In GTK, min-height only sets the inner area: the border (1px top and
-    # bottom) and the vertical padding are added on top. So for the full
-    # CONTROL_H height we subtract the border and set the vertical padding to zero.
-    inner = h - 2
-    return f"""
-window.picker, window.dialog {{ background: {t.BG}; color: {t.TEXT}; }}
-label.muted {{ color: {t.MUTED}; }}
-label.faint {{ color: {t.FAINT}; }}
-label.good {{ color: {t.GOOD}; }}
-label.danger {{ color: {t.DANGER}; }}
-label.accent {{ color: {t.ACCENT}; }}
-label.section {{ color: {t.FAINT}; font-size: 0.8em; font-weight: 700; letter-spacing: 0.08em; }}
-label.brand {{ font-weight: 800; font-size: 1.25em; }}
-label.heading {{ font-weight: 800; font-size: 1.1em; }}
-label.badge-linux {{ background: {t.ACCENT_SOFT}; color: {t.ACCENT}; border-radius: 6px;
-    padding: 2px 7px; font-size: 0.7em; font-weight: 800; }}
-label.card-badge {{ background: {t.BG}; color: {t.MUTED}; border-radius: 6px;
-    padding: 2px 8px; font-size: 0.65em; font-weight: 800; margin: 8px; }}
-label.card-title {{ font-weight: 700; }}
-picture.thumb {{ border-radius: {t.RADIUS - 1}px; background: {t.FIELD}; }}
-picture.store-thumb {{ border: 1px solid {t.BORDER_HOVER}; }}
-flowboxchild.card:hover picture.store-thumb {{ border-color: {t.ACCENT}; }}
-flowboxchild.card {{ border-radius: {t.RADIUS}px; padding: 2px; }}
-flowboxchild.card:hover {{ background: {t.CARD_HOVER}; }}
-flowboxchild.card:selected {{ background: {t.CARD_HOVER}; box-shadow: inset 0 0 0 2px {t.ACCENT}; }}
-box.sidebar {{ background: {t.SURFACE}; border-left: 1px solid {t.BORDER}; }}
-box.rail {{ background: {t.SURFACE}; }}
-box.topbar {{ background: {t.BG}; }}
-box.hairline {{ background: {t.BORDER}; min-height: 1px; }}
-box.surface {{ background: {t.SURFACE}; }}
-button.control {{ min-height: {inner}px; border-radius: 10px; padding: 0 {t.PAD_X}px;
-    background: {t.FIELD}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
-button.control:hover {{ background: {t.CARD_HOVER}; border-color: {t.BORDER_HOVER}; }}
-button.control:disabled {{ color: {t.FAINT}; }}
-button.primary {{ background: {t.ACCENT}; color: {t.ACCENT_TEXT}; border-color: {t.ACCENT}; }}
-button.primary:hover {{ background: {t.ACCENT_HOVER}; }}
-button.primary:disabled {{ background: {t.ACCENT_SOFT}; color: {t.FAINT}; border-color: {t.ACCENT_SOFT}; }}
-button.danger {{ background: #3a1b20; color: {t.DANGER}; border-color: #3a1b20; }}
-button.danger:hover {{ background: #4a2027; }}
-button.ghost {{ background: transparent; border-color: transparent; }}
-button.ghost:hover {{ background: {t.CARD_HOVER}; }}
-button.card-download {{ min-height: {inner}px; padding: 0 {t.PAD_X}px; border-radius: 9px; background: {t.ACCENT_SOFT};
-    color: {t.ACCENT}; border: 1px solid {t.ACCENT}; font-weight: 700; }}
-button.card-download:hover {{ background: {t.ACCENT}; color: {t.ACCENT_TEXT}; }}
-button.card-download:disabled {{ background: {t.FIELD}; color: {t.GOOD}; border-color: {t.BORDER}; }}
-button.arrow {{ min-width: 44px; min-height: 44px; border-radius: 999px; padding: 0;
-    background: {t.SURFACE}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
-button.arrow:hover {{ background: {t.CARD_HOVER}; border-color: {t.BORDER_HOVER}; }}
-label.preview-fallback {{ color: {t.FAINT}; font-size: 1.4em; font-weight: 700; }}
-button.chip {{ min-height: {inner}px; border-radius: 8px; padding: 0 {t.PAD_X}px;
-    background: {t.FIELD}; color: {t.MUTED}; border: 1px solid {t.BORDER}; font-size: 0.9em; }}
-button.chip:hover {{ background: {t.CARD_HOVER}; color: {t.TEXT}; border-color: {t.BORDER_HOVER}; }}
-button.chip:checked {{ background: {t.ACCENT}; color: {t.ACCENT_TEXT}; border-color: {t.ACCENT}; }}
-searchentry, entry, passwordentry {{ min-height: {inner}px; padding-top: 0; padding-bottom: 0;
-    background: {t.FIELD}; border-radius: 10px; border: 1px solid {t.BORDER}; }}
-/* Выпадающие списки: кнопка, всплывающий список и выбранный пункт в одном стиле. */
-dropdown > button {{ min-height: {inner}px; min-width: 0; padding: 0 {t.PAD_X}px; border-radius: 10px;
-    background: {t.FIELD}; color: {t.TEXT}; border: 1px solid {t.BORDER}; }}
-dropdown > button:focus-visible {{ border-color: {t.ACCENT}; }}
-dropdown > button:disabled {{ color: {t.FAINT}; }}
-dropdown > button arrow {{ min-width: 16px; min-height: 16px; color: {t.MUTED}; }}
-/* Текст кнопки списка не выделяется синим, даже когда у него фокус. */
-window dropdown label selection, window dropdown > button:hover selection,
-window dropdown > button:focus selection {{ background-color: transparent; color: {t.TEXT}; }}
-window dropdown > button:hover label, window dropdown > button:focus label {{ color: {t.TEXT}; }}
-/* Строка с выбранным пунктом внутри кнопки: тема красит её синим при наведении и
-   выделении. Здесь она всегда прозрачная, как и сама кнопка. */
-dropdown > button row, dropdown > button row:hover, dropdown > button row:selected,
-dropdown > button row:active, dropdown > button row:focus, dropdown > button row:checked {{
-    background: none; background-color: transparent; background-image: none; box-shadow: none;
-    border: none; color: {t.TEXT}; }}
-dropdown > button row label {{ color: {t.TEXT}; }}
-button.icon-only {{ padding: 0; min-width: {t.CONTROL_H}px; }}
-button.icon-only image {{ margin: 0; -gtk-icon-size: 16px; }}
-/* Строка поиска: иконка и текст по центру высоты, без лишних отступов внутри. */
-searchentry image {{ margin: 0; min-height: 0; min-width: 0; }}
-searchentry text {{ min-height: 0; padding: 0; margin: 0; }}
-searchentry text selection {{ background-color: {t.ACCENT_SOFT}; }}
-popover contents {{ padding: 6px; background: {t.SURFACE}; border: 1px solid {t.BORDER};
-    border-radius: 12px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45); }}
-popover listview {{ background: transparent; }}
-popover listview > row {{ min-height: 34px; padding: 0 10px; border-radius: 8px; color: {t.TEXT}; }}
-popover listview > row:hover {{ background: {t.CARD_HOVER}; }}
-popover listview > row:selected {{ background: {t.CARD_HOVER}; color: {t.TEXT}; box-shadow: inset 3px 0 0 {t.ACCENT}; }}
-popover listview > row:selected label {{ color: {t.TEXT}; font-weight: 700; }}
-/* Полосы прокрутки скрыты: список и область прокручиваются колёсиком и тачпадом. */
-scrollbar, scrollbar slider {{ min-width: 0; min-height: 0; opacity: 0; background: transparent; }}
-switch {{ min-width: 40px; min-height: 22px; margin: 0; padding: 0; border-radius: 11px;
-    background: {t.FIELD}; border: 1px solid {t.BORDER_HOVER}; }}
-switch:checked {{ background: {t.ACCENT}; border-color: {t.ACCENT}; }}
-switch slider {{ min-width: 16px; min-height: 16px; margin: 2px; border-radius: 8px;
-    background: {t.TEXT}; border: none; box-shadow: none; }}
-switch:checked slider {{ background: {t.ACCENT_TEXT}; }}
-list.nav {{ background: transparent; }}
-list.nav > row {{ min-height: 36px; padding: 0; border-radius: 0; background: transparent; }}
-list.nav > row:hover {{ background: {t.CARD_HOVER}; }}
-list.nav > row:selected {{ background: {t.CARD_HOVER}; box-shadow: inset 3px 0 0 {t.ACCENT}; }}
-list.nav > row label {{ color: {t.MUTED}; padding: 0 {t.PAD_X}px; }}
-list.nav > row:selected label {{ color: {t.TEXT}; font-weight: 700; }}
-"""
+    values = {name: getattr(t, name) for name in (
+        "BG", "TEXT", "MUTED", "FAINT", "GOOD", "DANGER", "ACCENT", "ACCENT_HOVER", "ACCENT_SOFT",
+        "ACCENT_TEXT", "SURFACE", "FIELD", "BORDER", "BORDER_HOVER", "CARD_HOVER", "PAD_X",
+    )}
+    values.update(
+        RADIUS=t.RADIUS,
+        RADIUS_MINUS_1=t.RADIUS - 1,
+        CONTROL_H=t.CONTROL_H,
+        CONTROL_H_PX=t.CONTROL_H,
+        INNER=t.CONTROL_H - 2,
+    )
+    template = Template(_CSS_PATH.read_text(encoding="utf-8"))
+    return template.substitute(values)
 
 
 def cover_pixbuf(path: str, size: tuple[int, int]):
@@ -334,3 +255,32 @@ def muted_label(text: str, css: str = "muted", wrap: bool = False) -> Any:
         label.set_wrap(True)
         label.set_xalign(0)
     return label
+
+
+# Межстрочный интервал текста в окнах настроек: множитель к высоте строки шрифта.
+# GTK 4 не умеет line-height в CSS, поэтому он задаётся атрибутом Pango на метках.
+SETTINGS_LINE_SPACING = 1.5
+
+
+def apply_line_spacing(widget, factor: float = SETTINGS_LINE_SPACING) -> None:
+    """Увеличивает межстрочный интервал у всех текстовых меток внутри widget.
+
+    Кнопки и выпадающие списки пропускаются: их высота задана CONTROL_H, и
+    увеличенная строка внутри них сломала бы выравнивание элементов управления.
+    """
+    if Gtk is None or not hasattr(Pango, "attr_line_height_new"):
+        return
+    attrs = Pango.AttrList()
+    attrs.insert(Pango.attr_line_height_new(factor))
+
+    def walk(node) -> None:
+        if isinstance(node, (Gtk.Button, Gtk.DropDown, Gtk.Entry, Gtk.SearchEntry)):
+            return
+        if isinstance(node, Gtk.Label):
+            node.set_attributes(attrs)
+        child = node.get_first_child()
+        while child is not None:
+            walk(child)
+            child = child.get_next_sibling()
+
+    walk(widget)

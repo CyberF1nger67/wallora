@@ -19,7 +19,8 @@ from .gtk_common import (
     run_background_checked,
 )
 from .gtk_details import DetailsMixin
-from .gtk_dialogs import GlobalSettingsWindow, open_link_window
+from .gtk_dialogs import open_link_window
+from .gtk_settings import GlobalSettingsWindow
 from .gtk_grid import GridMixin
 from .gtk_preview import PreviewWindow
 from .gtk_store import StoreView
