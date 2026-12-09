@@ -39,7 +39,7 @@ class RetirementService:
             process = self._queue.get()
             try:
                 process.stop()
-            except Exception:
+            except Exception:  # deliberate: the worker thread must survive any stop failure
                 LOG.exception("Failed to stop a renderer")
             finally:
                 self._queue.task_done()

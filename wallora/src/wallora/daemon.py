@@ -128,7 +128,7 @@ class Daemon:
             while not self.stopped.is_set():
                 try:
                     self.tick()
-                except Exception:
+                except Exception:  # deliberate: one failed tick must not stop the daemon
                     LOG.exception("Unhandled error in main loop")
                 self.stopped.wait(1.0)
         finally:
@@ -143,14 +143,14 @@ class Daemon:
         if self._server is not None:
             try:
                 self._server.stop()
-            except Exception:
+            except Exception:  # deliberate: shutdown continues whatever a stop fails with
                 LOG.exception("Failed to stop control server")
             self._server = None
         with self.lock:
             for name in list(self.processes):
                 try:
                     self.processes[name].stop()
-                except Exception:
+                except Exception:  # deliberate: stop every renderer even if one fails
                     LOG.exception("Failed to stop renderer for %s", name)
             self.processes.clear()
             self.specs.clear()
@@ -251,7 +251,7 @@ class Daemon:
             helper = paths.find_x11_helper()
             if helper is not None:
                 killed += engine_mod.kill_stray_renderers(helper, keep)
-        except Exception:
+        except Exception:  # deliberate: cleanup is best effort and must not break startup
             LOG.exception("Failed to clean up stray processes")
             return
         if killed:

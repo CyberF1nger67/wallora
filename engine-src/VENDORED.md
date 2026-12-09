@@ -14,3 +14,7 @@
 3. Заменить содержимое `engine-src` новым upstream (сабмодули — обычными файлами, без `.git`), обновить базовый коммит выше, закоммитить «engine: upstream <новый коммит>».
 4. Наложить правку: `git apply -3 /tmp/render-scale.patch`, разрешить конфликты, закоммитить «engine: --render-scale поверх <новый коммит>».
 5. Проверить: `wallora/scripts/test.sh fast`, затем пересобрать движок (`wallora/scripts/build-engine.sh`).
+
+## Что не хранится в репозитории
+
+Из вендорной копии удалены папки, которые сборка не использует: эталонные выходы SPIRV-Cross (`src/External/SPIRV-Cross-WallpaperEngine/reference/`, используются только скриптом `test_shaders.py`) и тесты quickjs (`src/External/quickjs/tests/`, используются только для test262). Они есть в upstream и вернутся при обновлении по процедуре ниже; удалять их заново не нужно.
