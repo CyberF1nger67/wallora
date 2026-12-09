@@ -7,8 +7,9 @@ from pathlib import Path
 from wallora import engine
 from wallora.options import OPTIONS
 
-# The patch edits the engine; its C++ bounds check must match the Python registry.
-PATCH = Path(__file__).resolve().parents[2] / "patches" / "linux-wallpaperengine-render-scale.patch"
+# The engine source (vendored in engine-src) has the C++ bounds check; it must match the Python registry.
+ENGINE_CHECK = (Path(__file__).resolve().parents[2] / "engine-src" / "src" / "WallpaperEngine"
+                / "Application" / "ApplicationContext.cpp")
 
 
 class RenderScaleTest(unittest.TestCase):
@@ -16,11 +17,11 @@ class RenderScaleTest(unittest.TestCase):
         self.assertEqual(engine._RENDER_SCALE, OPTIONS["render_scale"])
         self.assertEqual((engine._RENDER_SCALE.lo, engine._RENDER_SCALE.hi), (0.25, 1.0))
 
-    @unittest.skipUnless(PATCH.exists(), "патч render_scale не найден")
-    def test_engine_patch_bounds_match_registry(self):
-        text = PATCH.read_text(encoding="utf-8")
+    @unittest.skipUnless(ENGINE_CHECK.exists(), "engine-src не найден")
+    def test_engine_bounds_match_registry(self):
+        text = ENGINE_CHECK.read_text(encoding="utf-8")
         bounds = re.findall(r"scale < ([0-9.]+)f \|\| scale > ([0-9.]+)f", text)
-        self.assertEqual(len(bounds), 1, "проверка границ в патче не найдена или их несколько")
+        self.assertEqual(len(bounds), 1, "проверка границ в движке не найдена или их несколько")
         lo, hi = (float(x) for x in bounds[0])
         self.assertEqual((lo, hi), (OPTIONS["render_scale"].lo, OPTIONS["render_scale"].hi))
 

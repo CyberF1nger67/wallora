@@ -42,17 +42,22 @@ CLEAN=0
 # Local CEF archive (cef_binary_<version>_<platform>.tar.bz2): makes the build run without the network.
 CEF_TARBALL="${WPE_CEF_TARBALL:-}"
 
+# need_arg OPTION [VALUE]: an option that takes a value must not be the last argument.
+need_arg() {
+    [[ $# -ge 2 ]] || { echo "$1 requires an argument" >&2; exit 2; }
+}
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --native) MODE="native" ;;
         --container) MODE="container" ;;
-        --source) SOURCE="$2"; shift ;;
-        --ref) REF="$2"; shift ;;
-        --prefix) PREFIX="$2"; shift ;;
-        --jobs|-j) JOBS="$2"; shift ;;
+        --source) need_arg "$@"; SOURCE="$2"; shift ;;
+        --ref) need_arg "$@"; REF="$2"; shift ;;
+        --prefix) need_arg "$@"; PREFIX="$2"; shift ;;
+        --jobs|-j) need_arg "$@"; JOBS="$2"; shift ;;
         --no-install) INSTALL=0 ;;
         --clean) CLEAN=1 ;;
-        --cef-tarball) CEF_TARBALL="$2"; shift ;;
+        --cef-tarball) need_arg "$@"; CEF_TARBALL="$2"; shift ;;
         --help|-h)
             sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -132,20 +137,29 @@ install_engine() {
         warn "build/output/libcef.so is missing; web wallpapers will not work"
     fi
     say "Installing renderer to $PREFIX"
-    mkdir -p "$PREFIX"
-    cp -a "$output/." "$PREFIX/"
+    # Build the new copy next to the old one, then swap: a failed copy never leaves
+    # a mix of old and new files in $PREFIX.
+    local staging="${PREFIX%/}.new" old="${PREFIX%/}.old"
+    rm -rf "$staging"
+    mkdir -p "$staging"
+    cp -a "$output/." "$staging/"
     # kissfft is linked with an absolute build runpath, so ship it next to the
     # binary and prepend the directory to LD_LIBRARY_PATH (done by wallora).
     if [[ -d "$libdir" ]]; then
-        cp -a "$libdir"/libkissfft* "$PREFIX/" 2>/dev/null || true
+        cp -a "$libdir"/libkissfft* "$staging/" 2>/dev/null || true
     fi
-    chmod +x "$PREFIX/linux-wallpaperengine" 2>/dev/null || true
+    chmod +x "$staging/linux-wallpaperengine" 2>/dev/null || true
     # Drop the absolute build runpath from the wrapper if patchelf exists;
     # LD_LIBRARY_PATH is the portable fallback.
     if command -v patchelf >/dev/null 2>&1; then
-        patchelf --set-rpath '$ORIGIN' "$PREFIX/linux-wallpaperengine" 2>/dev/null || true
-        patchelf --set-rpath '$ORIGIN' "$PREFIX/liblinux-wallpaperengine-lib.so" 2>/dev/null || true
+        patchelf --set-rpath '$ORIGIN' "$staging/linux-wallpaperengine" 2>/dev/null || true
+        patchelf --set-rpath '$ORIGIN' "$staging/liblinux-wallpaperengine-lib.so" 2>/dev/null || true
     fi
+    rm -rf "$old"
+    if [[ -e "$PREFIX" ]]; then mv "$PREFIX" "$old"; fi
+    mkdir -p "$(dirname "$PREFIX")"
+    mv "$staging" "$PREFIX"
+    rm -rf "$old"
     say "Renderer installed: $PREFIX/linux-wallpaperengine"
 }
 

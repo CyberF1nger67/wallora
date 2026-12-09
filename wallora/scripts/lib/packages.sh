@@ -36,10 +36,13 @@ pkg_run() {
     if declare -F run >/dev/null 2>&1; then run "$@"; else "$@"; fi
 }
 
-# RPM Fusion (Fedora): enables the repository and installs full codecs for video wallpapers
-# and the mpv headers that the engine build needs. Called only on dnf.
+# RPM Fusion (Fedora): the repository, plus full codecs for video wallpapers and the mpv
+# headers that the engine build needs. Used on dnf only.
+RPMFUSION_URL="https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora 2>/dev/null || echo 40).noarch.rpm"
+
 dnf_install_rpmfusion_codecs() {
-    local url="https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora 2>/dev/null || echo 40).noarch.rpm"
-    pkg_run ${SUDO:-} dnf -y install "$url" || true
+    if ! pkg_run ${SUDO:-} dnf -y install "$RPMFUSION_URL"; then
+        echo "  ! RPM Fusion could not be enabled; H.264/HEVC video wallpapers may not play." >&2
+    fi
     pkg_run ${SUDO:-} dnf -y install --allowerasing --setopt=install_weak_deps=False libavcodec-freeworld mpv mpv-devel
 }

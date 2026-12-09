@@ -196,6 +196,21 @@ class EngineSpec:
         return " ".join(shlex.quote(part) for part in self.command)
 
 
+def int_setting(value, default: int, name: str, lo: int, hi: int) -> int:
+    """A whole-number setting, clamped to [lo, hi]. Empty means the default.
+
+    A value that is not a number (a hand-edited config) raises EngineError, so the
+    settings screen rejects it and the saved config is rolled back.
+    """
+    if not value:
+        value = default
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise EngineError(f"{name} must be a whole number, got {value!r}") from None
+    return max(lo, min(hi, number))
+
+
 def _append_flag(command: list[str], flag: str) -> None:
     if flag not in command:
         command.append(flag)
@@ -228,7 +243,7 @@ def build_spec(
     command: list[str] = [str(resolved.binary), "--assets-dir", str(resolved.assets)]
     warnings = list(resolved.warnings)
 
-    fps = max(1, min(480, int(settings.get("fps") or 30)))
+    fps = int_setting(settings.get("fps"), 30, "fps", 1, 480)
     command.extend(["--fps", str(fps)])
     command.extend(["--scaling", str(settings.get("scaling") or "fill")])
     command.extend(["--clamp", str(settings.get("clamping") or "clamp")])
@@ -260,7 +275,7 @@ def build_spec(
     if to_bool(settings.get("muted"), False):
         _append_flag(command, "--silent")
     else:
-        command.extend(["--volume", str(max(0, min(100, int(settings.get("volume") or 0))))])
+        command.extend(["--volume", str(int_setting(settings.get("volume"), 0, "volume", 0, 100))])
     if not to_bool(settings.get("automute"), True):
         _append_flag(command, "--noautomute")
     if not to_bool(settings.get("audio_reactive"), True):
@@ -362,9 +377,6 @@ def build_spec(
         ]
         # A desktop wallpaper must never steal clicks from icons or windows.
         helper_command.append("--input-none")
-        if not to_bool(settings.get("interactive"), True):
-            # Nothing to do beyond click-through, but keep the flag explicit.
-            pass
 
     safe_name = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in display.name)
     log_path = paths.log_dir() / f"engine-{safe_name}.log"

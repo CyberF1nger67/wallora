@@ -108,6 +108,42 @@ fi
 
 engine_installed() { [[ -x "$ENGINE_DIR/linux-wallpaperengine" ]]; }
 
+# set_config_value SECTION KEY VALUE: writes one value into config.json and keeps the rest.
+# The write is atomic (temporary file, then rename). An unreadable config is kept aside
+# as config.json.broken-<time>, so a bad file never blocks the installation.
+set_config_value() {
+    python3 - "$CONFIG_FILE" "$1" "$2" "$3" <<'PY'
+import json, os, sys, tempfile, time
+path, section, key, raw = sys.argv[1:5]
+try:
+    value = json.loads(raw)
+except ValueError:
+    value = raw
+if isinstance(value, float):
+    value = round(value, 3)
+data = {}
+if os.path.exists(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+    except (OSError, ValueError):
+        backup = f"{path}.broken-{time.strftime('%Y%m%d-%H%M%S')}"
+        os.replace(path, backup)
+        print(f"  ! config.json was unreadable; kept it as {backup}", file=sys.stderr)
+        data = {}
+if not isinstance(data.get(section), dict):
+    data[section] = {}
+data[section][key] = value
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(path)), prefix=".config-", suffix=".tmp")
+with os.fdopen(fd, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+}
+
 # run CMD...: executes the command normally; with --dry-run it only prints it.
 run() {
     if [[ "$DRY_RUN" == "1" ]]; then
@@ -164,7 +200,7 @@ set_defaults() {
     CHOSEN[gtk]=1
 }
 
-# --components: a list of engine, gtk, tk; or all, none.
+# --components: a list of engine, gtk (picker-gtk also works); or all, none.
 apply_components_arg() {
     local item
     for item in "${MENU_KEYS[@]}"; do CHOSEN[$item]=0; done
@@ -206,7 +242,8 @@ interactive_select() {
             a|A) for key in "${MENU_KEYS[@]}"; do CHOSEN[$key]=1; done ;;
             n|N) for key in "${MENU_KEYS[@]}"; do CHOSEN[$key]=0; done ;;
             *)
-                for token in $line; do
+                read -r -a tokens <<< "$line"
+                for token in "${tokens[@]}"; do
                     if [[ "$token" =~ ^[1-9]$ ]] && (( token <= ${#MENU_KEYS[@]} )); then
                         local key="${MENU_KEYS[$((token - 1))]}"
                         CHOSEN[$key]=$(( 1 - CHOSEN[$key] ))
@@ -328,16 +365,20 @@ elif [[ "$BUILD_ENGINE" == "1" ]]; then
     if [[ "$DRY_RUN" == "0" ]]; then
         [[ -x "$ENGINE_SRC/build/output/linux-wallpaperengine" ]] \
             || die "Build did not produce build/output/linux-wallpaperengine. Please send the build log."
+        # Copy into a staging folder first: if the copy fails, the old engine is still in place.
+        STAGING="${ENGINE_DIR%/}.new"
+        rm -rf "$STAGING"
+        mkdir -p "$STAGING"
+        cp -a "$ENGINE_SRC/build/output/." "$STAGING/"
+        cp -a "$ENGINE_SRC/build/lib/"libkissfft* "$STAGING/" 2>/dev/null || true
+        chmod +x "$STAGING/linux-wallpaperengine"
         if [[ -e "$ENGINE_DIR" ]]; then
             BACKUP="${ENGINE_DIR%/}-backup-$(date +%Y%m%d-%H%M%S)"
             say "Moving the old engine to: $BACKUP"
             mv "$ENGINE_DIR" "$BACKUP"
         fi
         say "Installing the engine to $ENGINE_DIR"
-        mkdir -p "$ENGINE_DIR"
-        cp -a "$ENGINE_SRC/build/output/." "$ENGINE_DIR/"
-        cp -a "$ENGINE_SRC/build/lib/"libkissfft* "$ENGINE_DIR/" 2>/dev/null || true
-        chmod +x "$ENGINE_DIR/linux-wallpaperengine"
+        mv "$STAGING" "$ENGINE_DIR"
     else
         dry "copying the engine to $ENGINE_DIR"
     fi
@@ -370,18 +411,7 @@ if [[ -n "$RENDER_SCALE" ]]; then
     say "Writing render_scale=$RENDER_SCALE to $CONFIG_FILE"
     if [[ "$DRY_RUN" == "0" ]]; then
         mkdir -p "$(dirname "$CONFIG_FILE")"
-        python3 - "$CONFIG_FILE" "$RENDER_SCALE" <<'PY'
-import json, os, sys
-path, value = sys.argv[1], float(sys.argv[2])
-data = {}
-if os.path.exists(path):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-data.setdefault("engine", {})["render_scale"] = round(value, 3)
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-    f.write("\n")
-PY
+        set_config_value engine render_scale "$RENDER_SCALE"
     fi
 fi
 
@@ -392,18 +422,7 @@ if [[ -n "$PICKER_DEFAULT" ]]; then
     say "Default picker: $PICKER_DEFAULT (ui.picker in $CONFIG_FILE)"
     if [[ "$DRY_RUN" == "0" ]]; then
         mkdir -p "$(dirname "$CONFIG_FILE")"
-        python3 - "$CONFIG_FILE" "$PICKER_DEFAULT" <<'PY'
-import json, os, sys
-path, value = sys.argv[1], sys.argv[2]
-data = {}
-if os.path.exists(path):
-    with open(path, encoding="utf-8") as f:
-        data = json.load(f)
-data.setdefault("ui", {})["picker"] = value
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2, ensure_ascii=False)
-    f.write("\n")
-PY
+        set_config_value ui picker "$PICKER_DEFAULT"
     fi
 fi
 

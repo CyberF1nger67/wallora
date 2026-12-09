@@ -46,7 +46,7 @@ while [[ $# -gt 0 ]]; do
         --install-deps) DO_DEPS=1 ;;
         --no-picker-deps) NO_PICKER_DEPS=1 ;;
         --skip-engine) SKIP_ENGINE=1 ;;
-        --engine-dir) ENGINE_DIR="$2"; shift ;;
+        --engine-dir) [[ $# -ge 2 ]] || { echo "--engine-dir requires an argument" >&2; exit 2; }; ENGINE_DIR="$2"; shift ;;
         --start) START=1 ;;
         --uninstall) UNINSTALL=1 ;;
         --purge) PURGE=1 ;;
@@ -80,6 +80,11 @@ if [[ "$(uname -s)" != "Linux" ]]; then
 fi
 
 if [[ "$UNINSTALL" == "1" ]]; then
+    # Stop the daemon first: a daemon started by hand (not by the service) would keep running.
+    if [[ -x "$PREFIX/bin/wallora" ]]; then
+        say "Stopping wallora"
+        "$PREFIX/bin/wallora" stop >/dev/null 2>&1 || true
+    fi
     say "Stopping and disabling the user service"
     systemctl --user stop wallora.service 2>/dev/null || true
     systemctl --user disable wallora.service 2>/dev/null || true

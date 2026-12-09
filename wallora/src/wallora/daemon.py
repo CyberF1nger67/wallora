@@ -301,8 +301,8 @@ class Daemon:
             wallpaper = self.catalog.resolve(ref)
             settings = self.config.effective(name)
             if self.power.battery_limited:
-                limit = int(self.config.engine.get("battery_fps") or 15)
-                settings["fps"] = min(int(settings.get("fps") or 30), max(1, limit))
+                limit = engine_mod.int_setting(self.config.engine.get("battery_fps"), 15, "battery_fps", 1, 480)
+                settings["fps"] = min(engine_mod.int_setting(settings.get("fps"), 30, "fps", 1, 480), limit)
             spec = engine_mod.build_spec(wallpaper, display, settings, self.config, self.steam)
         except (CatalogError, EngineError) as exc:
             if self.catalog.is_updating(ref) and self.processes.get(name) is not None:
