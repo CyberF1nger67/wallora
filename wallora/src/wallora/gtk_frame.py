@@ -7,7 +7,7 @@ from .gtk_common import Gtk, hairline, make_button, muted_label
 
 
 
-def _dialog_window(parent_widget, title: str, subtitle: str, width: int, height: int):
+def dialog_window(parent_widget, title: str, subtitle: str, width: int, height: int):
     """Common window frame: title, subtitle, separator. Returns (window, body)."""
     window = Gtk.Window(title=title)
     window.add_css_class("dialog")

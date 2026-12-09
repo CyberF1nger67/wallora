@@ -14,7 +14,7 @@ from .gtk_common import (
     make_button,
     muted_label,
 )
-from .gtk_frame import _dialog_window, hairline_v
+from .gtk_frame import dialog_window, hairline_v
 from .gtk_steam import SteamKeyBox
 from .i18n import tr
 
@@ -38,7 +38,7 @@ class GlobalSettingsWindow:
         self._form = GtkFieldForm(stacked=False)
         self._mode_codes = [code for code, _label in MODE_LABELS]
 
-        self.window, content = _dialog_window(parent_widget, tr("Настройки"),
+        self.window, content = dialog_window(parent_widget, tr("Настройки"),
                                               tr("Общие параметры для всех обоев"), 880, 640)
         self.window.set_size_request(820, 540)
         key = Gtk.EventControllerKey()

@@ -7,7 +7,7 @@ from typing import Callable
 from . import theme
 from . import workshop_store as store
 from .gtk_common import Gio, GLib, Gtk, make_button, muted_label, run_background_checked
-from .gtk_frame import _dialog_window
+from .gtk_frame import dialog_window
 from .i18n import tr
 
 
@@ -159,7 +159,7 @@ class SteamKeyBox(Gtk.Box):
 
 def open_key_window(parent_widget, on_changed: Callable[[], None]) -> None:
     """Steam key window opened from the store: closes after saving and refreshes the catalog."""
-    window, content = _dialog_window(parent_widget, tr("Ключ Steam Web API"), "", 560, 420)
+    window, content = dialog_window(parent_widget, tr("Ключ Steam Web API"), "", 560, 420)
 
     def changed() -> None:
         window.close()

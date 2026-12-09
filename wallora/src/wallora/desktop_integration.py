@@ -14,6 +14,7 @@ the daemon to re-reconcile through a callback.
 from __future__ import annotations
 
 import logging
+import subprocess
 import time
 from typing import Callable
 
@@ -119,7 +120,7 @@ class DesktopIntegration:
             if not engine_mod.detect_session().is_gnome:
                 return None
             result = icons_mod.ensure_enabled()
-        except Exception:
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError):
             LOG.exception("Cannot check the desktop icons extension")
             return None
         if result.get("action") == "enabled":

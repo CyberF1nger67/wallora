@@ -32,7 +32,7 @@ def screen_size(parent_widget) -> tuple[int, int]:
         monitor = display.get_monitor_at_surface(surface) if surface is not None else display.get_monitors().get_item(0)
         geometry = monitor.get_geometry()
         return geometry.width, geometry.height
-    except Exception:
+    except (AttributeError, RuntimeError, TypeError):  # no display or monitor yet
         return 1280, 800
 
 

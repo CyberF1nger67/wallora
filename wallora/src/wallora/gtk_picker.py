@@ -1,7 +1,7 @@
 """Wallpaper picker window on GTK 4: runs natively on Wayland (and on X11).
 
 The window works on top of requests to the daemon. Shared parts (theme, sizes, background tasks) live in gtk_common.py,
-the Workshop store in gtk_store.py, dialogs in gtk_dialogs.py.
+the Workshop store in gtk_store.py, the link window in gtk_link.py.
 
 Heavy operations (daemon requests, preview decoding) run in threads;
 UI updates reach the main loop through GLib.idle_add.
@@ -19,7 +19,7 @@ from .gtk_common import (
     run_background_checked,
 )
 from .gtk_details import DetailsMixin
-from .gtk_dialogs import open_link_window
+from .gtk_link import open_link_window
 from .gtk_settings import GlobalSettingsWindow
 from .gtk_grid import GridMixin
 from .gtk_preview import PreviewWindow

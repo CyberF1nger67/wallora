@@ -1,4 +1,4 @@
-"""Dialogs of the GTK picker: the download-by-link window, and re-exports of the frame, Steam and settings windows."""
+"""The download-by-link window of the GTK picker: paste a Workshop link or id."""
 
 from __future__ import annotations
 
@@ -6,17 +6,8 @@ from typing import Callable
 
 from . import theme
 from .gtk_common import Gdk, Gtk, make_button, muted_label
-from .gtk_frame import _dialog_window  # noqa: F401  (re-exported)
+from .gtk_frame import dialog_window
 from .i18n import tr
-from .gtk_settings import GlobalSettingsWindow  # noqa: F401
-from .gtk_steam import SteamKeyBox, open_key_window  # noqa: F401
-
-__all__ = [
-    "GlobalSettingsWindow",
-    "SteamKeyBox",
-    "open_key_window",
-    "open_link_window",
-]
 
 
 def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Window:
@@ -25,7 +16,7 @@ def open_link_window(parent_widget, on_submit: Callable[[str], None]) -> Gtk.Win
     on_submit receives non-empty text; the request to Steam itself
     is made by the caller in the background.
     """
-    window, content = _dialog_window(parent_widget, tr("Скачать обои"),
+    window, content = dialog_window(parent_widget, tr("Скачать обои"),
                                      tr("Вставьте ссылку на страницу Workshop или её id."), 520, 260)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     box.set_margin_start(28)
