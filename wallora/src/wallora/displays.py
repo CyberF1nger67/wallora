@@ -282,7 +282,7 @@ def _gnome_displays() -> list[Display]:
         import gi
 
         gi.require_version("Gio", "2.0")
-        from gi.repository import Gio, GLib
+        from gi.repository import Gio
     except (ImportError, ValueError):
         return []
     try:
@@ -301,7 +301,7 @@ def _gnome_displays() -> list[Display]:
         if result is None:
             return []
         return parse_gnome(result.unpack())
-    except (GLib.Error, ValueError, TypeError, KeyError, IndexError) as exc:  # bus error or a changed reply format
+    except Exception as exc:  # any bus or reply-format failure falls back to the other sources
         LOG.warning("GNOME display query failed, trying other sources: %s", exc)
         return []
 

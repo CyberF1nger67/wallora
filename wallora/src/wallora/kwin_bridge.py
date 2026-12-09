@@ -293,7 +293,7 @@ class KWinBridge:
             loop = GLib.MainLoop()
             self._name = name
             self._loop = loop
-        except (dbus.exceptions.DBusException, OSError, RuntimeError) as exc:  # report and fall back
+        except Exception as exc:  # any failure must still set _ready, or start() waits and gives up
             self._error = str(exc)
             self._ready.set()
             return
