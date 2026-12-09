@@ -147,7 +147,7 @@ try:  # pragma: no cover - availability depends on the host distribution
     from gi.repository import GLib
 
     _DBUS_AVAILABLE = True
-except Exception:  # noqa: BLE001 - optional dependency
+except ImportError:  # optional dependency: dbus-python or PyGObject is missing
     _DBUS_AVAILABLE = False
 
 
@@ -293,7 +293,7 @@ class KWinBridge:
             loop = GLib.MainLoop()
             self._name = name
             self._loop = loop
-        except Exception as exc:  # noqa: BLE001 - report and fall back
+        except (dbus.exceptions.DBusException, OSError, RuntimeError) as exc:  # report and fall back
             self._error = str(exc)
             self._ready.set()
             return
