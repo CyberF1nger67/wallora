@@ -13,6 +13,7 @@ is just a reference to the directory Steam/Wallpaper Engine already owns.
 from __future__ import annotations
 
 import json
+import os
 import random
 import time
 from dataclasses import dataclass, field
@@ -70,6 +71,8 @@ class Wallpaper:
     subscribed: bool = False
     properties: dict = field(default_factory=dict)
     mtime: float = 0.0
+    size: int = 0  # bytes on disk, 0 when unknown
+    downloaded: float = 0.0  # epoch seconds: Steam's update time for Workshop items, else project.json mtime
     project_dir: Path | None = None
 
     def __post_init__(self) -> None:
@@ -97,10 +100,32 @@ class Wallpaper:
             "official": self.official,
             "subscribed": self.subscribed,
             "supported": self.supported,
+            "size": self.size,
+            "downloaded": int(self.downloaded),
         }
         if include_properties:
             result["properties"] = self.properties
         return result
+
+
+def _tree_size(root: Path) -> int:
+    """Total size of the files under root. Only stat calls: nothing is read."""
+    total = 0
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            try:
+                total += os.path.getsize(os.path.join(dirpath, name))
+            except OSError:
+                continue
+    return total
+
+
+def _apply_steam_facts(entry: Wallpaper, item, content_dir: Path) -> None:
+    """Size and download time of a Workshop item, from Steam's manifest when it has them."""
+    size = item.size if item is not None else 0
+    entry.size = size if size > 0 else _tree_size(content_dir)
+    if item is not None and item.time_updated > 0:
+        entry.downloaded = float(item.time_updated)
 
 
 def _iter_project_dirs(root: Path) -> Iterable[Path]:
@@ -247,6 +272,9 @@ def _load_project(project_dir: Path, source: str, item_id: str | None, subscribe
         subscribed=subscribed,
         properties=_normalise_properties(general.get("properties")),
         mtime=mtime,
+        # Workshop size comes from Steam in refresh(); local projects are measured here.
+        size=0 if source == "workshop" else _tree_size(project_dir),
+        downloaded=mtime,
     )
 
 
@@ -286,6 +314,7 @@ class Catalog:
             if key in seen_paths:
                 continue
             seen_paths.add(key)
+            _apply_steam_facts(entry, self.steam.items.get(item_id), content_dir)
             loaded_ids.add(item_id)
             self._known[item_id] = (entry, now)
             entries.append(entry)

@@ -40,6 +40,61 @@ def filter_entries(entries: list[dict[str, Any]], query: str) -> list[dict[str, 
     return result
 
 
+# ----- filters by download date and size ---------------------------------
+#
+# A filter is a key from one of these tuples; "any" turns it off. Wallpapers whose
+# date or size is unknown do not match an active filter.
+
+DATE_FILTERS = ("any", "week", "month", "year")
+DATE_FILTER_DAYS = {"week": 7, "month": 30, "year": 365}
+
+MB = 1024 * 1024
+GB = 1024 * MB
+SIZE_FILTERS = ("any", "small", "medium", "large")
+# (lowest size in bytes, size below which it no longer matches; None = no upper limit)
+SIZE_FILTER_BANDS = {"small": (0, 100 * MB), "medium": (100 * MB, GB), "large": (GB, None)}
+
+
+def date_filter_label(key: str) -> str:
+    labels = {
+        "any": tr("Любая"),
+        "week": tr("за 7 дней"),
+        "month": tr("за 30 дней"),
+        "year": tr("за год"),
+    }
+    return labels[key]
+
+
+def size_filter_label(key: str) -> str:
+    labels = {
+        "any": tr("Любой"),
+        "small": tr("до 100 МБ"),
+        "medium": tr("100 МБ – 1 ГБ"),
+        "large": tr("больше 1 ГБ"),
+    }
+    return labels[key]
+
+
+def facets_active(date_key: str, size_key: str) -> bool:
+    return date_key != "any" or size_key != "any"
+
+
+def matches_facets(entry: dict[str, Any], date_key: str, size_key: str, now: float) -> bool:
+    """True if the wallpaper passes the download-date and size filters."""
+    days = DATE_FILTER_DAYS.get(date_key)
+    if days is not None:
+        downloaded = float(entry.get("downloaded") or 0)
+        if downloaded <= 0 or now - downloaded > days * 86400:
+            return False
+    band = SIZE_FILTER_BANDS.get(size_key)
+    if band is not None:
+        size = int(entry.get("size") or 0)
+        low, high = band
+        if size <= 0 or size < low or (high is not None and size >= high):
+            return False
+    return True
+
+
 def display_choices(displays: list[dict[str, Any]]) -> list[str]:
     names = ["all"]
     if any(d.get("primary") for d in displays):

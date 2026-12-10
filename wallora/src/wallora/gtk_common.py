@@ -24,11 +24,12 @@ try:  # GTK is required for the picker; without it the picker reports an error.
     gi.require_version("Gtk", "4.0")
     gi.require_version("Gdk", "4.0")
     gi.require_version("GdkPixbuf", "2.0")
-    from gi.repository import Gdk, Gio, GdkPixbuf, GLib, Gtk, Pango
+    gi.require_version("Gsk", "4.0")
+    from gi.repository import Gdk, Gio, GdkPixbuf, GLib, Gsk, Gtk, Pango
 
     GTK_ERROR: str | None = None
 except (ImportError, ValueError) as exc:  # no PyGObject or GTK 4
-    Gdk = Gio = GdkPixbuf = GLib = Gtk = Pango = None  # type: ignore[assignment]
+    Gdk = Gio = GdkPixbuf = GLib = Gsk = Gtk = Pango = None  # type: ignore[assignment]
     GTK_ERROR = str(exc)
 
 _CSS_PATH = Path(__file__).with_name("gtk_theme.css")

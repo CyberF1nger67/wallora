@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from wallora import gtk_picker, theme
+from wallora.pickerlogic import GB, MB
 
 HAVE_GTK = gtk_picker.available()
 HAVE_DISPLAY = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
@@ -84,13 +85,16 @@ class WindowTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         entries = []
-        for index, title in enumerate(["Rain", "Forest", "Night city"]):
+        # title, size in bytes, days since download
+        sample = [("Rain", 50 * MB, 2), ("Forest", 2 * GB, 100), ("Night city", 300 * MB, 1)]
+        for index, (title, size, days_ago) in enumerate(sample):
             preview = root / f"{index}.jpg"
             write_jpeg(preview, (640, 360))
             entries.append({
                 "ref": f"workshop:{index}", "id": str(index), "source": "workshop",
                 "title": title, "type": "video", "preview": str(preview), "tags": ["nature"],
                 "audio": False, "supported": True,
+                "size": size, "downloaded": time.time() - days_ago * 86400,
             })
         self.request = FakeRequest(entries)
         self.picker = gtk_picker.GtkPicker(self.request)
@@ -122,6 +126,31 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
         self.picker.search.set_text("forest")
         self.assertTrue(pump_until(lambda: self._visible_titles() == ["Forest"]))
+
+    def test_size_and_date_filters_narrow_the_grid_and_show_the_count(self) -> None:
+        self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
+        self.picker._size_buttons["large"].set_active(True)
+        self.assertEqual(self._visible_titles(), ["Forest"])
+        self.assertEqual(self.picker.filter_badge.get_text(), "1")
+        self.assertTrue(self.picker.filter_badge.get_visible())
+        self.assertIn("Показано: 1 из 3", self.picker.status.get_text())
+        self.picker._date_buttons["week"].set_active(True)  # Forest was downloaded 100 days ago
+        self.assertEqual(self._visible_titles(), [])
+        self.assertEqual(self.picker.filter_badge.get_text(), "2")
+        self.assertEqual(self.picker.status.get_text(), "Нет обоев под выбранные фильтры")
+
+    def test_reset_clears_both_filters_and_hides_the_badge(self) -> None:
+        self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
+        self.picker._size_buttons["small"].set_active(True)
+        self.picker._date_buttons["month"].set_active(True)
+        self.assertEqual(self._visible_titles(), ["Rain"])
+        self.picker.reset_filters()
+        self.assertEqual(sorted(self._visible_titles()), ["Forest", "Night city", "Rain"])
+        self.assertFalse(self.picker.filter_badge.get_visible())
+        self.assertFalse(self.picker.filter_reset.get_sensitive())
+        self.assertTrue(self.picker._size_buttons["any"].get_active())
+        self.assertTrue(self.picker._date_buttons["any"].get_active())
+        self.assertIn("Обоев: 3", self.picker.status.get_text())
 
     def test_selecting_a_card_enables_apply_and_applies_it(self) -> None:
         self.assertTrue(pump_until(lambda: len(self._cards()) == 3))

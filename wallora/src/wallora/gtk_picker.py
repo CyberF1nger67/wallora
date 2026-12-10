@@ -19,6 +19,7 @@ from .gtk_common import (
     run_background_checked,
 )
 from .gtk_details import DetailsMixin
+from .gtk_filters import FilterMixin
 from .gtk_link import open_link_window
 from .gtk_settings import GlobalSettingsWindow
 from .gtk_grid import GridMixin
@@ -31,7 +32,7 @@ APP_ID = "org.wallora.Picker"
 __all__ = ["APP_ID", "GtkPicker", "available", "cover_pixbuf", "css_text", "run_gtk_picker"]
 
 
-class GtkPicker(GridMixin, DetailsMixin):
+class GtkPicker(GridMixin, DetailsMixin, FilterMixin):
     """Main window of the wallpaper library on GTK 4."""
 
     def __init__(self, request: Callable[..., dict]) -> None:
@@ -40,6 +41,10 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._textures: dict[str, Any] = {}
         self._display_codes: dict[str, str] = {display_label("all"): "all"}
         self._query = ""
+        # Download-date and size filters (see gtk_filters.py); they stay on across a rebuild.
+        self._date_key = "any"
+        self._size_key = "any"
+        self._missing_note = ""
         self._search_timer = 0
         self._selected: dict[str, Any] | None = None
         self._store_view: StoreView | None = None
@@ -204,9 +209,10 @@ class GtkPicker(GridMixin, DetailsMixin):
         bar.set_margin_bottom(16)
 
         self.search = Gtk.SearchEntry(placeholder_text=tr("Поиск по названию или тегу…"))
-        self.search.set_size_request(320, theme.CONTROL_H)
+        self.search.set_size_request(270, theme.CONTROL_H)
         self.search.connect("search-changed", self._on_search_changed)
         bar.append(self.search)
+        bar.append(self._build_filter_button())
 
         spacer = Gtk.Box()
         spacer.set_hexpand(True)
@@ -289,8 +295,9 @@ class GtkPicker(GridMixin, DetailsMixin):
         self._fill_displays(displays if isinstance(displays, list) else [])
         self._fill_grid()
         missing = len(listing.get("missing") or [])
-        note = f"{tr('  ·  не скачано: ')}{missing}" if missing else ""
-        self._set_status(pending or f"{tr('Обоев: ')}{len(self._entries)}{note}")
+        self._missing_note = f"{tr('  ·  не скачано: ')}{missing}" if missing else ""
+        self._update_filter_ui()
+        self._set_status(pending or self._library_summary())
 
     def _fill_displays(self, displays: list[dict[str, Any]]) -> None:
         choices = display_choices(displays)

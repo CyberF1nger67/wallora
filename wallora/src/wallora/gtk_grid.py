@@ -5,12 +5,13 @@ from .i18n import tr
 
 from typing import Any
 import os
+import time
 
 from . import theme
 from .gtk_common import (
     CARD_W, GLib, Gdk, Gtk, Pango, THUMB_H, THUMB_POOL, cover_pixbuf, muted_label, run_background,
 )
-from .pickerlogic import TYPE_NAMES, filter_entries
+from .pickerlogic import TYPE_NAMES, filter_entries, matches_facets
 
 SEARCH_DELAY_MS = 150
 
@@ -134,6 +135,8 @@ class GridMixin:
         entry = getattr(child, "entry", None)
         if entry is None:
             return True
+        if not matches_facets(entry, self._date_key, self._size_key, time.time()):
+            return False
         return bool(filter_entries([entry], self._query))
 
     def _on_search_changed(self, entry) -> None:

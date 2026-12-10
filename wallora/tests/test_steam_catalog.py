@@ -121,6 +121,20 @@ class SteamCatalogTests(unittest.TestCase):
         self.assertEqual(state.missing, set())
         self.assertEqual(state.accounts, ["1"])
 
+    def test_workshop_items_carry_steam_size_and_download_time(self) -> None:
+        catalog = Catalog(steam.discover([self.library]))
+        item = catalog.by_ref["workshop:100"]
+        self.assertEqual(item.size, 2048)  # from the manifest's "size"
+        self.assertEqual(item.downloaded, 1700000000.0)  # from the manifest's "timeupdated"
+        self.assertEqual(catalog.by_ref["workshop:100"].to_dict()["downloaded"], 1700000000)
+
+    def test_local_projects_are_measured_from_their_files(self) -> None:
+        catalog = Catalog(steam.discover([self.library]))
+        demo = next(w for w in catalog.entries if w.title == "Demo Scene")
+        # project.json plus scene.pkg (3 bytes) are on disk; nothing else is counted.
+        self.assertGreater(demo.size, 3)
+        self.assertGreater(demo.downloaded, 0)
+
     def test_missing_items_are_reported(self) -> None:
         # Subscribe to a third item that Steam has not downloaded yet.
         (self.library / "userdata/1/ugc/431960_subscriptions.vdf").write_text(
