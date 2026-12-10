@@ -122,7 +122,7 @@ class DaemonKDETests(unittest.TestCase):
         return daemon
 
     def test_kde_uses_bridge_levels_not_gnome_service(self):
-        bridge = SimpleNamespace(running=True)
+        bridge = SimpleNamespace(running=True, check_alive=lambda: None)
         daemon = self._daemon(KDE, bridge)
         with mock.patch("wallora.fullscreen.engine_mod.detect_session", return_value=KDE), \
              mock.patch("wallora.fullscreen.run_text", side_effect=AssertionError("gdbus must not be used")), \
@@ -135,7 +135,7 @@ class DaemonKDETests(unittest.TestCase):
             self.assertIsNone(daemon.windows.query_windows())
 
     def test_fullscreen_on_kde_pauses_or_unloads_the_monitor(self):
-        daemon = self._daemon(KDE, SimpleNamespace(running=True))
+        daemon = self._daemon(KDE, SimpleNamespace(running=True, check_alive=lambda: None))
         settings = {"pause_on_fullscreen": True, "fullscreen_action": "unload", "pause_on_window": "none"}
         daemon.config = SimpleNamespace(
             engine={"fullscreen_check": "", "pause_on_window": "none"},
