@@ -26,6 +26,7 @@ import logging
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 from . import foreground, paths
@@ -223,6 +224,29 @@ def _unload_script() -> None:
     )
 
 
+def _script_loaded() -> bool | None:
+    """Whether KWin still runs our script. None if KWin could not be asked."""
+    result = _busctl(
+        "call",
+        "org.kde.KWin",
+        "/Scripting",
+        "org.kde.kwin.Scripting",
+        "isScriptLoaded",
+        "s",
+        SCRIPT_NAME,
+    )
+    if result is None or result.returncode != 0:
+        return None
+    parts = result.stdout.split()
+    if len(parts) != 2 or parts[0] != "b":
+        return None
+    return parts[1] == "true"
+
+
+# How often the daemon asks KWin whether the script is still loaded.
+LIVENESS_SECONDS = 10.0
+
+
 def _script_id(output: str) -> int | None:
     parts = output.split()
     if len(parts) != 2 or parts[0] != "i":
@@ -263,6 +287,17 @@ def _load_script(path: Path) -> int | None:
     return script_id if script_id is not None and script_id >= 0 else None
 
 
+def _run_script(script_id: int) -> bool:
+    result = _busctl(
+        "call",
+        "org.kde.KWin",
+        f"/Scripting/Script{script_id}",
+        "org.kde.kwin.Script",
+        "run",
+    )
+    return result is not None and result.returncode == 0
+
+
 class KWinBridge:
     def __init__(self) -> None:
         self._thread: threading.Thread | None = None
@@ -271,10 +306,36 @@ class KWinBridge:
         self._ready = threading.Event()
         self._error: str = ""
         self._script_id: int | None = None
+        self._checked_at = float("-inf")
 
     @property
     def running(self) -> bool:
         return self._script_id is not None
+
+    def check_alive(self) -> None:
+        """Notice when KWin dropped our script (KWin restarted, or it was unloaded) and load it again.
+
+        Until then the snapshot on disk is from before the drop, and it may say a window is
+        fullscreen that has been closed since.  While the script is missing, ``running`` is
+        False, so that old snapshot is no longer used and the monitor's wallpaper comes back.
+        """
+        if self._thread is None or not self._thread.is_alive():
+            return
+        now = time.monotonic()
+        if now - self._checked_at < LIVENESS_SECONDS:
+            return
+        self._checked_at = now
+        if self._script_id is not None:
+            if _script_loaded() is not False:  # True, or KWin not answering: keep the current state
+                return
+            LOG.warning("KWin dropped the foreground script; loading it again")
+            self._script_id = None
+            foreground.clear_state("kwin")
+        path = script_path()
+        script_id = _load_script(path) if path.exists() else None
+        if script_id is not None and _run_script(script_id):
+            self._script_id = script_id
+            LOG.info("KWin foreground script loaded again (script %s)", script_id)
 
     @staticmethod
     def available() -> bool:
@@ -328,14 +389,7 @@ class KWinBridge:
             LOG.warning("Could not load the KWin foreground script")
             self.stop()
             return False
-        result = _busctl(
-            "call",
-            "org.kde.KWin",
-            f"/Scripting/Script{self._script_id}",
-            "org.kde.kwin.Script",
-            "run",
-        )
-        if result is None or result.returncode != 0:
+        if not _run_script(self._script_id):
             LOG.warning("Could not run the KWin foreground script")
             self.stop()
             return False

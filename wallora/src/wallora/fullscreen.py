@@ -201,6 +201,8 @@ class WindowWatcher:
         needs_windows = mode in {"maximized", "any"} or any(
             self.fullscreen_action(config.effective(d.name)) != "none" for d in displays
         )
+        if self._kwin is not None:
+            self._kwin.check_alive()  # before reading windows: a dropped script must not leave an old snapshot in use
         windows = self.query_windows() if needs_windows else None
         current: dict[str, str] = {}
         for display in displays:
