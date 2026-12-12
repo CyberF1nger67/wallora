@@ -20,30 +20,84 @@ function(DownloadCEF platform version download_dir)
   if(NOT IS_DIRECTORY "${CEF_ROOT}")
     set(CEF_DOWNLOAD_FILENAME "${CEF_DISTRIBUTION}.tar.bz2")
     set(CEF_DOWNLOAD_PATH "${CEF_DOWNLOAD_DIR}/${CEF_DOWNLOAD_FILENAME}")
-    if(NOT EXISTS "${CEF_DOWNLOAD_PATH}")
-      set(CEF_DOWNLOAD_URL "https://cef-builds.spotifycdn.com/${CEF_DOWNLOAD_FILENAME}")
-      string(REPLACE "+" "%2B" CEF_DOWNLOAD_URL_ESCAPED ${CEF_DOWNLOAD_URL})
+    set(CEF_DOWNLOAD_URL "https://cef-builds.spotifycdn.com/${CEF_DOWNLOAD_FILENAME}")
+    string(REPLACE "+" "%2B" CEF_DOWNLOAD_URL_ESCAPED ${CEF_DOWNLOAD_URL})
 
-      # Download the SHA1 hash for the binary distribution.
+    # The SHA1 of the expected archive is needed both to verify an archive that
+    # is already on disk and to verify a fresh download.
+    if(NOT EXISTS "${CEF_DOWNLOAD_PATH}.sha1")
       message(STATUS "Downloading ${CEF_DOWNLOAD_PATH}.sha1 from ${CEF_DOWNLOAD_URL_ESCAPED}...")
-      file(DOWNLOAD "${CEF_DOWNLOAD_URL_ESCAPED}.sha1" "${CEF_DOWNLOAD_PATH}.sha1")
+      file(DOWNLOAD "${CEF_DOWNLOAD_URL_ESCAPED}.sha1" "${CEF_DOWNLOAD_PATH}.sha1"
+        STATUS sha1_status)
+      list(GET sha1_status 0 sha1_code)
+      if(NOT sha1_code EQUAL 0)
+        file(REMOVE "${CEF_DOWNLOAD_PATH}.sha1")
+        list(GET sha1_status 1 sha1_msg)
+        if(NOT EXISTS "${CEF_DOWNLOAD_PATH}")
+          message(FATAL_ERROR "Cannot download the CEF checksum: ${sha1_msg}")
+        endif()
+        # An archive was supplied locally (offline build): it can still be used
+        # without a checksum, provided it extracts below.
+        message(WARNING "Cannot download the CEF checksum (${sha1_msg}); "
+                        "the local archive ${CEF_DOWNLOAD_PATH} is not verified.")
+      endif()
+    endif()
+    set(CEF_SHA1 "")
+    if(EXISTS "${CEF_DOWNLOAD_PATH}.sha1")
       file(READ "${CEF_DOWNLOAD_PATH}.sha1" CEF_SHA1)
+      string(STRIP "${CEF_SHA1}" CEF_SHA1)
+    endif()
 
+    # An archive left by an interrupted download (or a previous failed run) is
+    # not trusted: it is checked against the expected hash and removed if it
+    # does not match, so that it is downloaded again below.
+    set(CEF_NEED_DOWNLOAD TRUE)
+    if(EXISTS "${CEF_DOWNLOAD_PATH}" AND CEF_SHA1 STREQUAL "")
+      set(CEF_NEED_DOWNLOAD FALSE)
+    elseif(EXISTS "${CEF_DOWNLOAD_PATH}")
+      file(SHA1 "${CEF_DOWNLOAD_PATH}" CEF_LOCAL_SHA1)
+      if(CEF_LOCAL_SHA1 STREQUAL CEF_SHA1)
+        set(CEF_NEED_DOWNLOAD FALSE)
+      else()
+        message(WARNING "CEF archive ${CEF_DOWNLOAD_PATH} is incomplete or corrupt "
+                        "(SHA1 ${CEF_LOCAL_SHA1}, expected ${CEF_SHA1}); downloading it again.")
+        file(REMOVE "${CEF_DOWNLOAD_PATH}")
+      endif()
+    endif()
+
+    if(CEF_NEED_DOWNLOAD)
       # Download the binary distribution and verify the hash.
       message(STATUS "Downloading ${CEF_DOWNLOAD_PATH}...")
       file(
         DOWNLOAD "${CEF_DOWNLOAD_URL_ESCAPED}" "${CEF_DOWNLOAD_PATH}"
         EXPECTED_HASH SHA1=${CEF_SHA1}
         SHOW_PROGRESS
+        STATUS cef_download_status
         )
+      list(GET cef_download_status 0 cef_download_code)
+      if(NOT cef_download_code EQUAL 0)
+        file(REMOVE "${CEF_DOWNLOAD_PATH}")
+        list(GET cef_download_status 1 cef_download_msg)
+        message(FATAL_ERROR "Cannot download CEF: ${cef_download_msg}")
+      endif()
     endif()
 
-    # Extract the binary distribution.
+    # Extract the binary distribution. A failed extraction removes both the
+    # partial directory and the archive, so the next run starts from scratch
+    # instead of treating a half-extracted tree as a valid CEF_ROOT.
     message(STATUS "Extracting ${CEF_DOWNLOAD_PATH}...")
     execute_process(
-      COMMAND ${CMAKE_COMMAND} -E tar xzf "${CEF_DOWNLOAD_DIR}/${CEF_DOWNLOAD_FILENAME}"
+      COMMAND ${CMAKE_COMMAND} -E tar xzf "${CEF_DOWNLOAD_PATH}"
       WORKING_DIRECTORY ${CEF_DOWNLOAD_DIR}
+      RESULT_VARIABLE CEF_EXTRACT_RESULT
+      ERROR_VARIABLE CEF_EXTRACT_ERROR
       )
+    if(NOT CEF_EXTRACT_RESULT EQUAL 0)
+      file(REMOVE_RECURSE "${CEF_ROOT}")
+      file(REMOVE "${CEF_DOWNLOAD_PATH}")
+      message(FATAL_ERROR "Cannot extract ${CEF_DOWNLOAD_FILENAME} (the archive was removed, "
+                          "run the configure step again): ${CEF_EXTRACT_ERROR}")
+    endif()
   endif()
 endfunction()
 

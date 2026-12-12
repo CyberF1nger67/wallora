@@ -3,6 +3,7 @@
 #include "WallpaperEngine/Render/Wallpapers/CScene.h"
 #include "WallpaperEngine/Render/Wallpapers/CVideo.h"
 #include "WallpaperEngine/Render/Wallpapers/CWeb.h"
+#include "WallpaperEngine/Render/ColorGrade.h"
 
 #include "WallpaperEngine/Data/Model/Project.h"
 #include "WallpaperEngine/Data/Model/Wallpaper.h"
@@ -107,13 +108,38 @@ void CWallpaper::setupShaders () {
     const GLuint fragmentShaderID = glCreateShader (GL_FRAGMENT_SHADER);
 
     // give shader's source code to OpenGL to be compiled
+    // Final pass: copies the frame to the output, applying the color grade (--color-scheme, --brightness, ...).
+    // u_ColorScheme: 0 as drawn, 1 grayscale, 2 sepia, 3 invert.  u_ColorAdjust: temperature, brightness,
+    // contrast, saturation, each already scaled to -1..1.  Neutral values return the texel unchanged.
     sourcePointer = "#version 330\n"
 		    "precision highp float;\n"
 		    "uniform sampler2D g_Texture0;\n"
+		    "uniform int u_ColorScheme;\n"
+		    "uniform vec4 u_ColorAdjust;\n"
 		    "in vec2 v_TexCoord;\n"
 		    "out vec4 out_FragColor;\n"
 		    "void main () {\n"
-		    "out_FragColor = texture (g_Texture0, v_TexCoord);\n"
+		    "vec4 texel = texture (g_Texture0, v_TexCoord);\n"
+		    "if (u_ColorScheme == 0 && u_ColorAdjust == vec4 (0.0)) {\n"
+		    "out_FragColor = texel;\n"
+		    "return;\n"
+		    "}\n"
+		    "vec3 rgb = texel.rgb;\n"
+		    "if (u_ColorScheme == 1) {\n"
+		    "rgb = vec3 (dot (rgb, vec3 (0.299, 0.587, 0.114)));\n"
+		    "} else if (u_ColorScheme == 2) {\n"
+		    "rgb = clamp (vec3 (dot (rgb, vec3 (0.393, 0.769, 0.189)),\n"
+		    "dot (rgb, vec3 (0.349, 0.686, 0.168)),\n"
+		    "dot (rgb, vec3 (0.272, 0.534, 0.131))), 0.0, 1.0);\n"
+		    "} else if (u_ColorScheme == 3) {\n"
+		    "rgb = vec3 (1.0) - rgb;\n"
+		    "}\n"
+		    "float luma = dot (rgb, vec3 (0.299, 0.587, 0.114));\n"
+		    "rgb = mix (vec3 (luma), rgb, 1.0 + u_ColorAdjust.w);\n"
+		    "rgb *= vec3 (1.0 + 0.25 * u_ColorAdjust.x, 1.0, 1.0 - 0.25 * u_ColorAdjust.x);\n"
+		    "rgb += vec3 (0.5 * u_ColorAdjust.y);\n"
+		    "rgb = (rgb - vec3 (0.5)) * (1.0 + u_ColorAdjust.z) + vec3 (0.5);\n"
+		    "out_FragColor = vec4 (clamp (rgb, 0.0, 1.0), texel.a);\n"
 		    "}";
 
     glShaderSource (fragmentShaderID, 1, &sourcePointer, nullptr);
@@ -176,6 +202,8 @@ void CWallpaper::setupShaders () {
 
     // get textures
     this->g_Texture0 = glGetUniformLocation (this->m_shader, "g_Texture0");
+    this->u_ColorScheme = glGetUniformLocation (this->m_shader, "u_ColorScheme");
+    this->u_ColorAdjust = glGetUniformLocation (this->m_shader, "u_ColorAdjust");
     this->a_Position = glGetAttribLocation (this->m_shader, "a_Position");
     this->a_TexCoord = glGetAttribLocation (this->m_shader, "a_TexCoord");
 }
@@ -298,7 +326,16 @@ void CWallpaper::render (
     glVertexAttribPointer (this->a_Position, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
 
     glUniform1i (this->g_Texture0, 0);
-    // write the framebuffer as is to the screen
+    {
+	const auto& grade = colorGrade ();
+	glUniform1i (this->u_ColorScheme, static_cast<GLint> (grade.scheme));
+	glUniform4f (
+	    this->u_ColorAdjust, static_cast<float> (grade.temperature) / 100.0f,
+	    static_cast<float> (grade.brightness) / 100.0f, static_cast<float> (grade.contrast) / 100.0f,
+	    static_cast<float> (grade.saturation) / 100.0f
+	);
+    }
+    // write the framebuffer to the screen, with the color grade applied
     glBindBuffer (GL_ARRAY_BUFFER, this->m_texCoordBuffer);
     glDrawArrays (GL_TRIANGLES, 0, 6);
 

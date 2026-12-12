@@ -4,6 +4,7 @@
 #include "WallpaperEngine/Data/JSON.h"
 #include "WallpaperEngine/Logging/Log.h"
 #include "WallpaperEngine/Render/FBOProvider.h"
+#include "WallpaperEngine/Render/ColorGrade.h"
 #include "WallpaperEngine/Render/TextureQuality.h"
 
 #include <algorithm>
@@ -247,6 +248,21 @@ const ApplicationContext::PlaylistDefinition& ApplicationContext::getPlaylistFro
 ApplicationContext::ApplicationContext (int argc, char* argv[]) : m_argc (argc), m_argv (argv) { }
 
 namespace {
+int parseColorValue (const std::string& value, const char* source) {
+    int number = 0;
+    try {
+	number = std::stoi (value);
+    } catch (const std::logic_error&) {
+	sLog.exception (source, " must be a whole number from -100 to 100, got '", value, "'");
+    }
+
+    if (number < -100 || number > 100) {
+	sLog.exception (source, " must be between -100 and 100, got ", value);
+    }
+
+    return number;
+}
+
 float parseRenderScale (const std::string& value, const char* source) {
     float scale = 0.0f;
     try {
@@ -530,6 +546,35 @@ void ApplicationContext::loadSettingsFromArgv () {
 	.choices ("default", "linear", "nearest")
 	.store_into (this->settings.render.textureFilter);
 
+    performanceGroup.add_argument ("--color-scheme")
+	.help ("Color scheme of the wallpaper: default (as drawn), grayscale, sepia or invert. Default: default")
+	.choices ("default", "grayscale", "sepia", "invert")
+	.store_into (this->settings.render.colorScheme);
+
+    performanceGroup.add_argument ("--color-temperature")
+	.help ("Color temperature, -100 (cool) to 100 (warm). Default: 0")
+	.action ([this] (const std::string& value) -> void {
+	    this->settings.render.colorTemperature = parseColorValue (value, "--color-temperature");
+	});
+
+    performanceGroup.add_argument ("--brightness")
+	.help ("Brightness, -100 to 100. Default: 0")
+	.action ([this] (const std::string& value) -> void {
+	    this->settings.render.brightness = parseColorValue (value, "--brightness");
+	});
+
+    performanceGroup.add_argument ("--contrast")
+	.help ("Contrast, -100 to 100. Default: 0")
+	.action ([this] (const std::string& value) -> void {
+	    this->settings.render.contrast = parseColorValue (value, "--contrast");
+	});
+
+    performanceGroup.add_argument ("--saturation")
+	.help ("Saturation, -100 (gray) to 100 (vivid). Default: 0")
+	.action ([this] (const std::string& value) -> void {
+	    this->settings.render.saturation = parseColorValue (value, "--saturation");
+	});
+
     performanceGroup.add_argument ("--render-scale")
 	.help (
 	    "Renders offscreen buffers at this fraction of the output resolution (0.25-1.0), then stretches them to "
@@ -709,6 +754,19 @@ void ApplicationContext::loadSettingsFromArgv () {
 	program.parse_known_args (this->m_argc, this->m_argv);
 
 	WallpaperEngine::Render::renderScaleFactor () = this->settings.render.renderScale;
+	{
+	    auto& grade = WallpaperEngine::Render::colorGrade ();
+	    const std::string& scheme = this->settings.render.colorScheme;
+	    grade.scheme = scheme == "grayscale" ? WallpaperEngine::Render::ColorScheme::Grayscale
+		: scheme == "sepia"  ? WallpaperEngine::Render::ColorScheme::Sepia
+		: scheme == "invert" ? WallpaperEngine::Render::ColorScheme::Invert
+		: WallpaperEngine::Render::ColorScheme::Default;
+	    grade.temperature = this->settings.render.colorTemperature;
+	    grade.brightness = this->settings.render.brightness;
+	    grade.contrast = this->settings.render.contrast;
+	    grade.saturation = this->settings.render.saturation;
+	}
+
 	WallpaperEngine::Render::textureSkipMips () = this->settings.render.textureQuality == "half" ? 1
 	    : this->settings.render.textureQuality == "quarter" ? 2 : 0;
 	WallpaperEngine::Render::textureFilterMode () = this->settings.render.textureFilter == "linear"

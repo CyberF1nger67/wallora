@@ -175,6 +175,8 @@ private:
     GLuint m_shader = GL_NONE;
     // shader variables
     GLint g_Texture0 = GL_NONE;
+    GLint u_ColorScheme = GL_NONE;
+    GLint u_ColorAdjust = GL_NONE;
     GLint a_Position = GL_NONE;
     GLint a_TexCoord = GL_NONE;
     /** The framebuffer to draw the background to */

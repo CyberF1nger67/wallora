@@ -121,6 +121,13 @@ public:
 	    std::string textureQuality;
 	    /** default, linear or nearest: texture filtering (default keeps the original setup) */
 	    std::string textureFilter;
+	    /** default, grayscale, sepia or invert: color scheme of the finished frame */
+	    std::string colorScheme;
+	    /** Color sliders, -100..100, 0 is neutral */
+	    int colorTemperature;
+	    int brightness;
+	    int contrast;
+	    int saturation;
 	    /** Indicates if pausing should happen when something goes fullscreen */
 	    bool pauseOnFullscreen;
 	    /**
@@ -212,6 +219,11 @@ public:
             .renderScale = 1.0f,
             .textureQuality = "full",
             .textureFilter = "default",
+            .colorScheme = "default",
+            .colorTemperature = 0,
+            .brightness = 0,
+            .contrast = 0,
+            .saturation = 0,
             .pauseOnFullscreen = true,
             .pauseOnFullscreenOnlyWhenActive = false,
             .fullscreenPauseIgnoreAppIds = {},
