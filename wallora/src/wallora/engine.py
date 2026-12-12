@@ -216,6 +216,43 @@ def _append_flag(command: list[str], flag: str) -> None:
         command.append(flag)
 
 
+def _color_adjustments(binary: Path, settings: dict) -> tuple[list[str], list[str]]:
+    """Color flags for the renderer, and warnings for the ones it cannot take.
+
+    Neutral values ("default" scheme, 0 for the sliders) add nothing, so the default
+    command line stays the same.  Values use the ``--flag=value`` form, because a
+    negative number after a separate flag can be read as an option.
+    """
+    flags: list[str] = []
+    warnings: list[str] = []
+    requested: list[tuple[str, str]] = []
+    scheme = str(settings.get("color_scheme") or "default")
+    if scheme != "default":
+        requested.append(("--color-scheme", scheme))
+    for name, flag in (("color_temperature", "--color-temperature"), ("brightness", "--brightness"),
+                       ("contrast", "--contrast"), ("saturation", "--saturation")):
+        value = _color_int(settings.get(name), OPTIONS[name].lo, OPTIONS[name].hi)
+        if value != 0:
+            requested.append((flag, str(value)))
+    for flag, value in requested:
+        if _engine_supports(binary, flag):
+            flags.append(f"{flag}={value}")
+        else:
+            warnings.append(f"engine has no {flag} (old build); color setting ignored. Rebuild the engine.")
+    return flags, warnings
+
+
+def _color_int(value, lo: float, hi: float) -> int:
+    """A color slider value clamped to its range. 0 is a real value here, not a missing one."""
+    if value is None or value == "":
+        return 0
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return max(int(lo), min(int(hi), number))
+
+
 def build_spec(
     wallpaper: Wallpaper,
     display: Display,
@@ -271,6 +308,11 @@ def build_spec(
             command.extend(["--render-scale", f"{render_scale:g}"])
         else:
             LOG.warning("engine has no --render-scale (old build); render scale ignored. Rebuild the engine.")
+
+    color_flags, color_warnings = _color_adjustments(resolved.binary, settings)
+    command.extend(color_flags)
+    for message in color_warnings:
+        LOG.warning(message)
 
     if to_bool(settings.get("muted"), False):
         _append_flag(command, "--silent")

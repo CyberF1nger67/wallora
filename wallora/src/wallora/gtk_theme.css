@@ -42,7 +42,7 @@ button.card-download:disabled { background: ${FIELD}; color: ${GOOD}; border-col
 button.arrow { min-width: 44px; min-height: 44px; border-radius: 999px; padding: 0;
     background: ${SURFACE}; color: ${TEXT}; border: 1px solid ${BORDER}; }
 button.arrow:hover { background: ${CARD_HOVER}; border-color: ${BORDER_HOVER}; }
-/* Пагинация магазина: круглые стрелки и поле номера страницы в одном стиле. */
+/* Store pagination: round arrows and the page number field share one style. */
 button.pager-arrow { min-width: ${CONTROL_H_PX}px; min-height: ${CONTROL_H_PX}px; padding: 0; border-radius: 999px;
     background: ${SURFACE}; color: ${TEXT}; border: 1px solid ${BORDER}; }
 button.pager-arrow:hover { background: ${CARD_HOVER}; border-color: ${ACCENT}; color: ${ACCENT}; }
@@ -57,18 +57,18 @@ button.chip:hover { background: ${CARD_HOVER}; color: ${TEXT}; border-color: ${B
 button.chip:checked { background: ${ACCENT}; color: ${ACCENT_TEXT}; border-color: ${ACCENT}; }
 searchentry, entry, passwordentry { min-height: ${INNER}px; padding-top: 0; padding-bottom: 0;
     background: ${FIELD}; border-radius: 10px; border: 1px solid ${BORDER}; }
-/* Выпадающие списки: кнопка, всплывающий список и выбранный пункт в одном стиле. */
+/* Dropdowns: the button, the popup list and the selected item share one style. */
 dropdown > button { min-height: ${INNER}px; min-width: 0; padding: 0 ${PAD_X}px; border-radius: 10px;
     background: ${FIELD}; color: ${TEXT}; border: 1px solid ${BORDER}; }
 dropdown > button:focus-visible { border-color: ${ACCENT}; }
 dropdown > button:disabled { color: ${FAINT}; }
 dropdown > button arrow { min-width: 16px; min-height: 16px; color: ${MUTED}; }
-/* Текст кнопки списка не выделяется синим, даже когда у него фокус. */
+/* The dropdown button text is not highlighted blue, even when it has focus. */
 window dropdown label selection, window dropdown > button:hover selection,
 window dropdown > button:focus selection { background-color: transparent; color: ${TEXT}; }
 window dropdown > button:hover label, window dropdown > button:focus label { color: ${TEXT}; }
-/* Строка с выбранным пунктом внутри кнопки: тема красит её синим при наведении и
-   выделении. Здесь она всегда прозрачная, как и сама кнопка. */
+/* The row with the selected item inside the button: the theme paints it blue on hover
+   and selection. Here it is always transparent, like the button itself. */
 dropdown > button row, dropdown > button row:hover, dropdown > button row:selected,
 dropdown > button row:active, dropdown > button row:focus, dropdown > button row:checked {
     background: none; background-color: transparent; background-image: none; box-shadow: none;
@@ -76,7 +76,7 @@ dropdown > button row:active, dropdown > button row:focus, dropdown > button row
 dropdown > button row label { color: ${TEXT}; }
 button.icon-only { padding: 0; min-width: ${CONTROL_H}px; }
 button.icon-only image { margin: 0; -gtk-icon-size: 16px; }
-/* Строка поиска: иконка и текст по центру высоты, без лишних отступов внутри. */
+/* Search field: icon and text centred vertically, without extra inner padding. */
 searchentry image { margin: 0; min-height: 0; min-width: 0; }
 searchentry text { min-height: 0; padding: 0; margin: 0; }
 searchentry text selection { background-color: ${ACCENT_SOFT}; }
@@ -87,7 +87,7 @@ popover listview > row { min-height: 34px; padding: 0 10px; border-radius: 8px; 
 popover listview > row:hover { background: ${CARD_HOVER}; }
 popover listview > row:selected { background: ${CARD_HOVER}; color: ${TEXT}; box-shadow: inset 3px 0 0 ${ACCENT}; }
 popover listview > row:selected label { color: ${TEXT}; font-weight: 700; }
-/* Кнопка фильтра: в одном стиле с полями панели; подсвечивается, когда фильтр включён. */
+/* Filter button: same style as the panel fields; highlighted while a filter is on. */
 menubutton.filter > button { min-height: ${INNER}px; padding: 0 ${PAD_X}px; border-radius: 10px;
     background: ${FIELD}; color: ${TEXT}; border: 1px solid ${BORDER}; }
 menubutton.filter > button:hover { background: ${CARD_HOVER}; border-color: ${BORDER_HOVER}; }
@@ -97,7 +97,7 @@ menubutton.filter > button { min-width: ${INNER}px; padding: 0; }
 label.filter-badge { background: ${ACCENT}; color: ${ACCENT_TEXT}; border-radius: 999px;
     min-width: 13px; min-height: 13px; padding: 0; margin: 0 3px 3px 0;
     font-size: 8px; font-weight: 800; }
-/* Полосы прокрутки скрыты: список и область прокручиваются колёсиком и тачпадом. */
+/* Scrollbars are hidden: lists and areas scroll with the mouse wheel and touchpad. */
 scrollbar, scrollbar slider { min-width: 0; min-height: 0; opacity: 0; background: transparent; }
 switch { min-width: 40px; min-height: 22px; margin: 0; padding: 0; border-radius: 11px;
     background: ${FIELD}; border: 1px solid ${BORDER_HOVER}; }

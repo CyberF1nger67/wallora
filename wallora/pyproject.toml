@@ -31,7 +31,6 @@ gtk = ["PyGObject>=3.42"]
 wallora = "wallora.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/local/wallora"
 Upstream = "https://github.com/Almamu/linux-wallpaperengine"
 
 [tool.setuptools]

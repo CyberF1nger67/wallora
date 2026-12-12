@@ -14,6 +14,7 @@ class RegistryKeySetsTest(unittest.TestCase):
                 "fps", "scaling", "clamping", "hwdec", "volume", "muted", "audio_reactive",
                 "automute", "interactive", "parallax", "particles", "pause_on_fullscreen",
                 "fullscreen_pause_only_active", "fullscreen_action", "layer", "properties",
+                "color_scheme", "color_temperature", "brightness", "contrast", "saturation",
             },
         )
 

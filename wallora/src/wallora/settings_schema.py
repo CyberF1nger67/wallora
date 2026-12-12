@@ -20,6 +20,7 @@ CHOICE_LABELS: dict[str, list[tuple[str, str]]] = {
 # Sections and field order on the settings page.
 LAYOUT: list[tuple[str, list[str]]] = [
     ("Качество и память", ["render_scale", "transcode_video", "texture_quality", "texture_filter"]),
+    ("Цвет", ["color_scheme", "color_temperature", "brightness", "contrast", "saturation"]),
     ("Воспроизведение", ["fps", "scaling", "clamping", "hwdec", "layer"]),
     ("Звук", ["muted", "volume", "audio_reactive", "automute"]),
     ("Интерактивность", ["interactive", "parallax", "particles"]),

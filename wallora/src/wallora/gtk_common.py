@@ -258,16 +258,16 @@ def muted_label(text: str, css: str = "muted", wrap: bool = False) -> Any:
     return label
 
 
-# Межстрочный интервал текста в окнах настроек: множитель к высоте строки шрифта.
-# GTK 4 не умеет line-height в CSS, поэтому он задаётся атрибутом Pango на метках.
+# Line spacing of text in the settings windows: a factor of the font's line height.
+# GTK 4 has no line-height in CSS, so it is set as a Pango attribute on the labels.
 SETTINGS_LINE_SPACING = 1.5
 
 
 def apply_line_spacing(widget, factor: float = SETTINGS_LINE_SPACING) -> None:
-    """Увеличивает межстрочный интервал у всех текстовых меток внутри widget.
+    """Increases the line spacing of all text labels inside widget.
 
-    Кнопки и выпадающие списки пропускаются: их высота задана CONTROL_H, и
-    увеличенная строка внутри них сломала бы выравнивание элементов управления.
+    Buttons and dropdowns are skipped: their height is set by CONTROL_H, and a taller
+    line inside them would break the alignment of the controls.
     """
     if Gtk is None or not hasattr(Pango, "attr_line_height_new"):
         return

@@ -61,6 +61,8 @@ HWDEC = (("auto", "Авто"), ("no", "Выключено"), ("nvdec-copy", "NVD
 TEXTURE_QUALITY = (("full", "Полное"), ("half", "Половина (1/2, экономия VRAM)"), ("quarter", "Четверть (1/4)"))
 TEXTURE_FILTER = (("default", "Как в движке"), ("linear", "Линейная, без анизотропии"),
                   ("nearest", "Ближайший пиксель (резко, как в пиксель-арте)"))
+COLOR_SCHEME = (("default", "Как в обоях"), ("grayscale", "Оттенки серого"),
+                ("sepia", "Сепия"), ("invert", "Негатив"))
 LAYER = (("auto", "Авто"), ("background", "Фон"), ("bottom", "Ниже окон"), ("top", "Выше окон"),
          ("overlay", "Поверх всего"))
 FULLSCREEN = (("pause", "Пауза (память остаётся занятой)"), ("unload", "Выгрузить (освободить видеопамять)"),
@@ -81,6 +83,11 @@ _WALLPAPER_OPTIONS = (
     _choice("fullscreen_action", "Что делать при полноэкранном окне (фулскрин)", FULLSCREEN,
             wallpaper=True, display=True),
     _choice("layer", "Слой", LAYER, wallpaper=True, display=True),
+    _choice("color_scheme", "Цветовая схема", COLOR_SCHEME, wallpaper=True, display=True),
+    _int("color_temperature", "Температура (холодные ↔ тёплые)", -100, 100, wallpaper=True, display=True),
+    _int("brightness", "Яркость", -100, 100, wallpaper=True, display=True),
+    _int("contrast", "Контраст", -100, 100, wallpaper=True, display=True),
+    _int("saturation", "Насыщенность", -100, 100, wallpaper=True, display=True),
     _bool("muted", "Без звука", wallpaper=True, display=True),
     _bool("audio_reactive", "Реакция на звук", wallpaper=True, display=True),
     _bool("automute", "Выключать звук, когда окно не активно", wallpaper=True, display=True),

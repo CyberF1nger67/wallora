@@ -54,7 +54,8 @@ cef_platform() {
 }
 
 # Put a local CEF archive where CMake looks for it, so it does not download one.
-# DownloadCEF skips the download when build/cef/<archive> already exists.
+# DownloadCEF checks an existing build/cef/<archive> against its SHA1 and
+# downloads it again only when it does not match (or when there is no archive).
 stage_cef() {
     [[ -n "${CEF_TARBALL:-}" ]] || return 0
     if [[ ! -f "$CEF_TARBALL" ]]; then
