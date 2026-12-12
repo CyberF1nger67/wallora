@@ -12,8 +12,8 @@ DAY = 86400
 
 
 def entry(size: int, days_ago: float | None) -> dict:
-    installed = 0 if days_ago is None else NOW - days_ago * DAY
-    return {"title": "x", "size": size, "installed": installed}
+    downloaded = 0 if days_ago is None else NOW - days_ago * DAY
+    return {"title": "x", "size": size, "downloaded": downloaded}
 
 
 class FacetRulesTests(unittest.TestCase):
@@ -60,9 +60,9 @@ class FacetRulesTests(unittest.TestCase):
 class SortTests(unittest.TestCase):
     def setUp(self):
         self.entries = [
-            {"title": "Rain", "size": 50 * MB, "installed": NOW - 2 * DAY},
-            {"title": "Forest", "size": 2 * GB, "installed": NOW - 100 * DAY},
-            {"title": "Night city", "size": 300 * MB, "installed": NOW - 1 * DAY},
+            {"title": "Rain", "size": 50 * MB, "downloaded": NOW - 2 * DAY},
+            {"title": "Forest", "size": 2 * GB, "downloaded": NOW - 100 * DAY},
+            {"title": "Night city", "size": 300 * MB, "downloaded": NOW - 1 * DAY},
         ]
 
     def titles(self, key):
@@ -81,7 +81,7 @@ class SortTests(unittest.TestCase):
         self.assertEqual(self.titles("smallest"), ["Rain", "Night city", "Forest"])
 
     def test_unknown_dates_and_sizes_always_go_last(self):
-        entries = [{"title": "none", "size": 0, "installed": 0}, {"title": "known", "size": MB, "installed": NOW}]
+        entries = [{"title": "none", "size": 0, "downloaded": 0}, {"title": "known", "size": MB, "downloaded": NOW}]
         for key in ("newest", "oldest", "largest", "smallest"):
             self.assertEqual([e["title"] for e in sort_entries(entries, key)], ["known", "none"], key)
 
