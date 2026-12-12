@@ -1,3 +1,0 @@
-# Engine sources are vendored from upstream (see engine-src/VENDORED.md). Do not treat them as project code.
-engine-src/** linguist-vendored
-engine-src/** -diff
