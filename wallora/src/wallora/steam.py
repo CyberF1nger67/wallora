@@ -26,10 +26,6 @@ class EngineInstall:
     distribution: Path
 
     @property
-    def default_projects(self) -> Path:
-        return self.projects / "defaultprojects"
-
-    @property
     def user_projects(self) -> Path:
         return self.projects / "myprojects"
 
@@ -38,7 +34,6 @@ class EngineInstall:
             "root": str(self.root),
             "assets": str(self.assets),
             "projects": str(self.projects),
-            "default_projects": str(self.default_projects),
             "user_projects": str(self.user_projects),
         }
 

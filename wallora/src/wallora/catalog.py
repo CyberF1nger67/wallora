@@ -244,8 +244,6 @@ def _load_project(project_dir: Path, source: str, item_id: str | None, subscribe
     title = str(raw.get("title") or project_dir.name)
     if item_id:
         ref = f"workshop:{item_id}"
-    elif source == "default":
-        ref = f"default:{project_dir.name}"
     else:
         ref = f"project:{project_dir}"
     try:
@@ -331,21 +329,19 @@ class Catalog:
             entries.append(entry)
             self._updating.add(entry.ref)
 
+        # Only the user's own projects.  The built-in projects that ship with
+        # Wallpaper Engine (projects/defaultprojects) are not listed.
         if self.steam.engine:
-            for source, directory in (
-                ("default", self.steam.engine.default_projects),
-                ("local", self.steam.engine.user_projects),
-            ):
-                for project_dir in _iter_project_dirs(directory):
-                    key = str(project_dir)
-                    if key in seen_paths:
-                        continue
-                    seen_paths.add(key)
-                    entry = _load_project(project_dir, source, None, True)
-                    if entry is None:
-                        self.errors.append(f"Cannot read project {project_dir}")
-                    else:
-                        entries.append(entry)
+            for project_dir in _iter_project_dirs(self.steam.engine.user_projects):
+                key = str(project_dir)
+                if key in seen_paths:
+                    continue
+                seen_paths.add(key)
+                entry = _load_project(project_dir, "local", None, True)
+                if entry is None:
+                    self.errors.append(f"Cannot read project {project_dir}")
+                else:
+                    entries.append(entry)
 
         entries.sort(key=lambda w: (0 if w.source == "workshop" else 1, w.title.lower(), w.ref))
         self.entries = entries
@@ -410,7 +406,9 @@ class Catalog:
             for entry in self.entries:
                 if entry.source == "default" and entry.path.name == name:
                     return entry
-            raise WallpaperNotFound(f"No default project named {name!r}")
+            raise WallpaperNotFound(
+                f"Built-in Wallpaper Engine wallpaper {name!r} is not used by wallora; choose another one"
+            )
 
         if query.startswith("project:"):
             candidate = Path(query.split(":", 1)[1]).expanduser()
@@ -484,14 +482,13 @@ def catalogue_signature(steam_state: steam_mod.SteamState) -> tuple:
         except OSError:
             continue
     if steam_state.engine:
-        for directory in (steam_state.engine.default_projects, steam_state.engine.user_projects):
-            try:
-                for entry in sorted(directory.iterdir()):
-                    try:
-                        stat = (entry / "project.json").stat()
-                        parts.append((str(entry), stat.st_mtime_ns, stat.st_size))
-                    except OSError:
-                        continue
-            except OSError:
-                continue
+        try:
+            for entry in sorted(steam_state.engine.user_projects.iterdir()):
+                try:
+                    stat = (entry / "project.json").stat()
+                    parts.append((str(entry), stat.st_mtime_ns, stat.st_size))
+                except OSError:
+                    continue
+        except OSError:
+            pass
     return tuple(parts)

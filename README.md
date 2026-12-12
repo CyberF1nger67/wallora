@@ -37,6 +37,8 @@ work. KDE desktop icons over the wallpaper and some engine features are experime
 
 - **Steam and Workshop library.** Finds installed and subscribed wallpapers and shows previews,
   descriptions, and properties.
+  The built-in wallpapers that ship with Wallpaper Engine are not listed or used. If a display still
+  points at one of them, its status shows an error: choose another wallpaper.
 - **Several monitors.** Each monitor gets its own render process and its own settings. Any setting
   can be overridden for a single display.
 - **GTK 4 picker.** A wallpaper grid with search, a details card, per-wallpaper properties, and

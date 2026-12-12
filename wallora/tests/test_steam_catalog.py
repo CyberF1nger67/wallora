@@ -70,8 +70,8 @@ class SteamCatalogTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.library = self.root / "library"
         (self.library / "steamapps/common/wallpaper_engine/assets/shaders").mkdir(parents=True)
-        (self.library / "steamapps/common/wallpaper_engine/projects/defaultprojects/demo").mkdir(parents=True)
-        (self.library / "steamapps/common/wallpaper_engine/projects/myprojects").mkdir(parents=True)
+        (self.library / "steamapps/common/wallpaper_engine/projects/defaultprojects/builtin").mkdir(parents=True)
+        (self.library / "steamapps/common/wallpaper_engine/projects/myprojects/demo").mkdir(parents=True)
         (self.library / "steamapps").mkdir(exist_ok=True)
         (self.library / "steamapps/libraryfolders.vdf").write_text(
             LIBRARY_FOLDERS % {"root": self.library}, encoding="utf-8"
@@ -87,7 +87,12 @@ class SteamCatalogTests(unittest.TestCase):
         self._project(content / "200", "video", "Workshop Video", main="clip.mp4")
         (content / "200/clip.mp4").write_bytes(b"not a real video")
         self._project(
-            self.library / "steamapps/common/wallpaper_engine/projects/defaultprojects/demo",
+            self.library / "steamapps/common/wallpaper_engine/projects/defaultprojects/builtin",
+            "scene",
+            "Built-in Scene",
+        )
+        self._project(
+            self.library / "steamapps/common/wallpaper_engine/projects/myprojects/demo",
             "scene",
             "Demo Scene",
             extra={"workshopid": "999"},
@@ -156,13 +161,17 @@ class SteamCatalogTests(unittest.TestCase):
     def test_catalog_and_resolution(self) -> None:
         state = steam.discover([self.library])
         catalog = Catalog(state)
+        # Two Workshop items and the user's own project; the built-in one is not listed.
         self.assertEqual(len(catalog.entries), 3)
+        self.assertNotIn("default", {w.source for w in catalog.entries})
+        self.assertNotIn("Built-in Scene", [w.title for w in catalog.entries])
         by_id = catalog.resolve("100")
         self.assertEqual(by_id.title, "Workshop Scene")
         self.assertEqual(by_id.type, "scene")
         self.assertEqual(by_id.ref, "workshop:100")
         self.assertEqual(catalog.resolve("Workshop Video").type, "video")
-        self.assertEqual(catalog.resolve("default:demo").title, "Demo Scene")
+        with self.assertRaises(WallpaperNotFound):
+            catalog.resolve("default:builtin")  # built-in wallpapers are not used
         self.assertIn("100", [w.item_id for w in catalog.list(wallpaper_type="scene")])
         self.assertEqual(len(catalog.list(wallpaper_type="scene")), 2)
         with self.assertRaises(WallpaperNotFound):
