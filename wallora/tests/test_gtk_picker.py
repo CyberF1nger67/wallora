@@ -102,7 +102,7 @@ class WindowTests(unittest.TestCase):
                 "ref": f"workshop:{index}", "id": str(index), "source": "workshop",
                 "title": title, "type": "video", "preview": str(preview), "tags": ["nature"],
                 "audio": False, "supported": True,
-                "size": size, "installed": time.time() - days_ago * 86400,
+                "size": size, "downloaded": time.time() - days_ago * 86400,
             })
         self.request = FakeRequest(entries)
         self.picker = gtk_picker.GtkPicker(
@@ -143,7 +143,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.picker.filter_badge.get_text(), "1")
         self.assertTrue(self.picker.filter_badge.get_visible())
         self.assertIn("Показано: 1 из 3", self.picker.status.get_text())
-        self.picker._date_buttons["week"].set_active(True)  # Forest was installed 100 days ago
+        self.picker._date_buttons["week"].set_active(True)  # Forest was downloaded 100 days ago
         self.assertEqual(self._visible_titles(), [])
         self.assertEqual(self.picker.filter_badge.get_text(), "2")
         self.assertEqual(self.picker.status.get_text(), "Нет обоев под выбранные фильтры")
