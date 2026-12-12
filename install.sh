@@ -3,7 +3,7 @@
 # Unified installer for wallora.
 #
 # The wallora wrapper is always installed. Everything else is chosen from a list:
-#   * the linux-wallpaperengine engine (built from the fork; required to show wallpapers);
+#   * the linux-wallpaperengine engine (built from engine-src; required to show wallpapers);
 #   * the GTK 4 picker (the main UI, native on Wayland);
 # System packages for the selected components are installed (dnf on Fedora, apt on Debian/Ubuntu).
 #
@@ -27,12 +27,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENGINE_SRC="$ROOT/engine-src"
 # shared package lists and helpers (also used by wallora/scripts/install.sh)
 source "$ROOT/wallora/scripts/lib/packages.sh"
 WRAPPER="$ROOT/wallora"
-ENGINE_REPO="https://github.com/CyberF1nger67/linux-wallpaperengine.git"
-ENGINE_PIN="183eea7d3d5e11800c235f34ee57941ceb872664"
-ENGINE_SRC="${WPE_ENGINE_SRC:-$WRAPPER/vendor/linux-wallpaperengine}"
 ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
 CONFIG_FILE="${WPE_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/wallora/config.json}"
 
@@ -105,6 +103,7 @@ if [[ -n "$RENDER_SCALE" ]]; then
         || die "--render-scale must be a number from 0.25 to 1.0"
 fi
 
+[[ -d "$ENGINE_SRC/src" ]] || die "engine-src folder not found next to install.sh"
 [[ -f "$WRAPPER/scripts/install.sh" ]] || die "wallora folder not found next to install.sh"
 
 engine_installed() { [[ -x "$ENGINE_DIR/linux-wallpaperengine" ]]; }
@@ -186,7 +185,7 @@ short_of() {
 
 label_of() {
     case "$1" in
-        engine) echo "linux-wallpaperengine engine — built from the fork at a pinned commit (CEF ~1 GB, 10–30 minutes). Wallpapers are not shown without it." ;;
+        engine) echo "linux-wallpaperengine engine — built from engine-src (CEF ~1 GB, 10–30 minutes). Wallpapers are not shown without it." ;;
         gtk) echo "GTK 4 picker — the main UI, native on Wayland (gtk4, python3-gobject)" ;;
     esac
 }
@@ -361,12 +360,6 @@ if [[ "${CHOSEN[engine]}" == "1" && "$BUILD_ENGINE" == "0" ]]; then
     say "Engine already installed, skipping the build: $ENGINE_DIR/linux-wallpaperengine"
 elif [[ "$BUILD_ENGINE" == "1" ]]; then
     say "Building the engine (the first build takes a long time: CEF ~1 GB)"
-    if [[ ! -d "$ENGINE_SRC/src" ]]; then
-        command -v git >/dev/null || die "git is needed to fetch the engine"
-        run git clone --quiet "$ENGINE_REPO" "$ENGINE_SRC"
-        run git -C "$ENGINE_SRC" checkout --quiet "$ENGINE_PIN"
-        run git -C "$ENGINE_SRC" submodule update --init --recursive --quiet
-    fi
     run cmake -S "$ENGINE_SRC" -B "$ENGINE_SRC/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
     run cmake --build "$ENGINE_SRC/build" -j"$JOBS"
     if [[ "$DRY_RUN" == "0" ]]; then

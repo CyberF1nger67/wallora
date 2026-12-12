@@ -12,7 +12,7 @@ prepare_source() {
     if [[ -d "$SOURCE/src" && ! -d "$SOURCE/.git" ]]; then
         say "Using vendored engine sources: $SOURCE"
         if [[ "$REF" != "$DEFAULT_REF" ]]; then
-            warn "--ref is ignored for vendored sources; update ENGINE_PIN/DEFAULT_REF to change the engine version."
+            warn "--ref is ignored for vendored sources; update engine-src to change the engine version."
         fi
         return 0
     fi

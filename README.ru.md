@@ -45,7 +45,6 @@ Wallpaper Engine, Python 3.10+. Для окна выбора нужен GTK 4 с
   настройки.
 - **Цвет.** Ряд кнопок цветовой схемы (как в обоях, оттенки серого, сепия, негатив) и ползунки
   температуры, яркости, контраста и насыщенности. Ноль — без изменений.
-- **Фильтр и сортировка.** Фильтрация библиотеки по дате установки и размеру, сортировка по новым или старым установкам, названию или размеру. Дата установки — время создания папки обоев на диске.
 - **Остаётся на рабочем столе.** После разблокировки, выхода из сна или запуска оболочки рабочего стола (DankMaterialShell, Plasma) поверхность обоев пересоздаётся, чтобы не оказаться под собственными обоями оболочки.
 - **Экономия ресурсов.** Пауза при полноэкранном окне, блокировке экрана, простое, работе от батареи
   или открытом обычном окне. Регулируются частота кадров, масштаб рендера и качество текстур.
@@ -95,7 +94,7 @@ Wallpaper Engine, Python 3.10+. Для окна выбора нужен GTK 4 с
 
 | Компонент | Что ставит |
 |---|---|
-| `engine` | сборка движка `linux-wallpaperengine` из форка на зафиксированном коммите (нужен для показа обоев; CEF ~1 ГБ, 10–30 минут; пакеты для сборки — только Fedora) |
+| `engine` | сборка движка `linux-wallpaperengine` из `engine-src` (нужен для показа обоев; CEF ~1 ГБ, 10–30 минут; пакеты для сборки — только Fedora) |
 | `gtk` | окно выбора на GTK 4 (основное, нативно на Wayland): `gtk4`, `python3-gobject` / `gir1.2-gtk-4.0`, `python3-gi` |
 
 В меню номер пункта переключает его пробелом, Enter — продолжить, `a` — выбрать всё, `n` — ничего.
@@ -148,18 +147,15 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 
 ### Сборка движка вручную
 
-Исходники движка клонируются из форка на зафиксированный коммит в `wallora/vendor/linux-wallpaperengine`
-(вместе с сабмодулями). Сеть нужна для этого клона и для CEF (около 1 ГБ). Чтобы собрать без сети, скачайте архив `cef_binary_<версия>_<платформа>.tar.bz2`
+Исходники движка уже лежат в `engine-src` вместе с сабмодулями, сеть для них не нужна. Сеть нужна только
+для CEF (около 1 ГБ). Чтобы собрать без сети, скачайте архив `cef_binary_<версия>_<платформа>.tar.bz2`
 заранее и передайте его: `wallora/scripts/build-engine.sh --cef-tarball FILE` (или переменная
 `WPE_CEF_TARBALL`). Без архива CMake скачает его сам; повреждённый архив определяется по SHA-1 и
 скачивается заново. Контейнерная сборка тоже берёт образ из сети; для полностью оффлайн-сборки
 используйте `--native`.
 
 ```bash
-git clone https://github.com/CyberF1nger67/linux-wallpaperengine.git wallora/vendor/linux-wallpaperengine
-git -C wallora/vendor/linux-wallpaperengine checkout 183eea7d3d5e11800c235f34ee57941ceb872664
-git -C wallora/vendor/linux-wallpaperengine submodule update --init --recursive
-cd wallora/vendor/linux-wallpaperengine
+cd engine-src
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build -j$(nproc)
 ```
@@ -176,8 +172,8 @@ cmake --build build -j$(nproc)
 ```bash
 PREFIX=~/.local/opt/wallora/engine
 mkdir -p "$PREFIX"
-cp -a wallora/vendor/linux-wallpaperengine/build/output/. "$PREFIX/"
-cp -a wallora/vendor/linux-wallpaperengine/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
+cp -a engine-src/build/output/. "$PREFIX/"
+cp -a engine-src/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
 chmod +x "$PREFIX/linux-wallpaperengine"
 ```
 
@@ -213,7 +209,7 @@ chmod +x "$PREFIX/linux-wallpaperengine"
 
 ### Правка движка
 
-Локальные правки движка — коммиты поверх upstream в форке движка (см. `docs/ENGINE.md`).
+Локальные правки движка — коммиты поверх upstream в форке движка (см. `engine-src/VENDORED.md`).
 Установка и сборка не меняют исходники.
 
 ### Окно выбора на Wayland (GTK 4)
@@ -292,9 +288,9 @@ wallora doctor
 - **Демон** держит по одному процессу рендера на монитор, перезапускает упавшие и следит за
   подключением мониторов и полноэкранными окнами.
 - **Движок** — [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) на коммите
-  `a0ddce5` с локальными правками (масштаб рендера, цвет, качество текстур, проверка CEF). Движок клонируется из форка
-  при сборке, закреплён на коммите `183eea7`; правки — коммиты поверх upstream в форке, см.
-  `docs/ENGINE.md`.
+  `a0ddce5` с локальными правками (масштаб рендера, цвет, качество текстур, проверка CEF). Копия лежит в
+  `engine-src/`; правки также хранятся коммитами поверх upstream в форке движка, см.
+  `engine-src/VENDORED.md`.
 - **Протокол** между CLI, окнами и демоном описан одной таблицей в `protocol.py`. Настройки описаны
   одним реестром в `options.py`, поэтому новая настройка — это одна строка.
 
@@ -307,7 +303,7 @@ wallora doctor
 | `wallora/scripts/` | сборка движка, установка службы, запуск тестов |
 | `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | расширение GNOME для значков рабочего стола |
-| `wallora/vendor/` | linux-wallpaperengine, клонируется при сборке (не в git) |
+| `engine-src/` | вендорный движок linux-wallpaperengine |
 | `install.sh` | установщик |
 | `THIRD_PARTY_NOTICES.md` | лицензии стороннего кода в репозитории |
 
@@ -332,7 +328,7 @@ wallora/scripts/test.sh gui
 без `xvfb-run` они пропускаются с сообщением.
 
 Линтер и CI: `.github/workflows/ci.yml`. CI запускает pyflakes, проверяет синтаксис shell-скриптов и
-наличие флага `--render-scale` в зафиксированном коммите форка, прогоняет быстрые и GUI-тесты и проверяет выбор пакетов
+наличие флага `--render-scale` в `engine-src`, прогоняет быстрые и GUI-тесты и проверяет выбор пакетов
 для пути dnf (Fedora) через `--dry-run`.
 
 ### Ручная проверка перед релизом (Fedora, dnf)
@@ -345,9 +341,9 @@ wallora/scripts/test.sh gui
 
 ## Исходники движка
 
-Исходники движка не хранятся в этом репозитории. `wallora/scripts/build-engine.sh` и `install.sh` клонируют форк
-`CyberF1nger67/linux-wallpaperengine` на коммит `183eea7` в `wallora/vendor/` (папка в `.gitignore`). Базовый коммит,
-список локальных правок и порядок обновления — в [docs/ENGINE.md](docs/ENGINE.md).
+`engine-src/` вендорен: сборка работает офлайн. Базовый коммит upstream и порядок обновления записаны в
+`engine-src/VENDORED.md`. Папка занимает несколько десятков мегабайт в git; `git gc` уменьшает `.git`,
+но сами исходники остаются.
 
 ## Известные ограничения
 
@@ -365,6 +361,6 @@ wallora/scripts/test.sh gui
 wallora распространяется по GNU General Public License v3.0 или новее. См. [LICENSE](LICENSE). Тот же текст
 лицензии лежит в `wallora/LICENSE` для Python-пакета.
 
-Движок `linux-wallpaperengine`, который клонируется из форка при сборке, распространяется по GPL-3.0, см.
-[LICENSE](https://github.com/CyberF1nger67/linux-wallpaperengine/blob/183eea7d3d5e11800c235f34ee57941ceb872664/LICENSE). Остальной сторонний код с лицензиями перечислен в
+Вендорный движок `linux-wallpaperengine` (`engine-src/`) распространяется по GPL-3.0, см.
+[engine-src/LICENSE](engine-src/LICENSE). Остальной сторонний код с лицензиями перечислен в
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

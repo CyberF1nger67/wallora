@@ -19,13 +19,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UPSTREAM="https://github.com/CyberF1nger67/linux-wallpaperengine.git"
-# Pinned commit of the fork (branch wallora). Update deliberately.
-DEFAULT_REF="${WPE_ENGINE_REF:-183eea7d3d5e11800c235f34ee57941ceb872664}"
+UPSTREAM="https://github.com/Almamu/linux-wallpaperengine.git"
+# Tested upstream revision (2026-10-30).  Update deliberately.
+DEFAULT_REF="${WPE_ENGINE_REF:-a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe}"
 FEDORA_VERSION="${WPE_FEDORA_VERSION:-$(rpm -E %fedora 2>/dev/null || echo 45)}"
 IMAGE="${WPE_BUILD_IMAGE:-wallora-build:${FEDORA_VERSION}}"
-# The renderer source is cloned into vendor/ (git-ignored) at DEFAULT_REF.
-DEFAULT_SOURCE="$ROOT/vendor/linux-wallpaperengine"
+# The renderer source is the engine-src folder next to the wallora folder
+# (the layout of the full project).  Fall back to the vendor/ location used
+# by a standalone checkout.
+if [[ -d "$ROOT/../engine-src/src" ]]; then
+    DEFAULT_SOURCE="$ROOT/../engine-src"
+else
+    DEFAULT_SOURCE="$ROOT/vendor/linux-wallpaperengine"
+fi
 SOURCE="${WPE_ENGINE_SRC:-$DEFAULT_SOURCE}"
 PREFIX="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
 REF="$DEFAULT_REF"

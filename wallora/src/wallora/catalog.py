@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import Iterable
 
 from .errors import WpeError
-from . import fsdates
 from . import steam as steam_mod
 
 
@@ -73,7 +72,7 @@ class Wallpaper:
     properties: dict = field(default_factory=dict)
     mtime: float = 0.0
     size: int = 0  # bytes on disk, 0 when unknown
-    installed: float = 0.0  # epoch seconds: when the folder was created on disk (see fsdates)
+    downloaded: float = 0.0  # epoch seconds: Steam's update time for Workshop items, else project.json mtime
     project_dir: Path | None = None
 
     def __post_init__(self) -> None:
@@ -102,7 +101,7 @@ class Wallpaper:
             "subscribed": self.subscribed,
             "supported": self.supported,
             "size": self.size,
-            "installed": int(self.installed),
+            "downloaded": int(self.downloaded),
         }
         if include_properties:
             result["properties"] = self.properties
@@ -126,16 +125,7 @@ def _apply_steam_facts(entry: Wallpaper, item, content_dir: Path) -> None:
     size = item.size if item is not None else 0
     entry.size = size if size > 0 else _tree_size(content_dir)
     if item is not None and item.time_updated > 0:
-        # Fallback until the folder creation time is known: Steam's update time.
-        entry.installed = float(item.time_updated)
-
-
-def _apply_install_dates(entries: list[Wallpaper]) -> None:
-    """Set each wallpaper's install date to its folder's creation time where the filesystem has one."""
-    folders = {entry.project_dir: entry for entry in entries if entry.project_dir is not None}
-    for folder, born in fsdates.birth_times(folders).items():
-        if folder in folders:
-            folders[folder].installed = born
+        entry.downloaded = float(item.time_updated)
 
 
 def _iter_project_dirs(root: Path) -> Iterable[Path]:
@@ -282,7 +272,7 @@ def _load_project(project_dir: Path, source: str, item_id: str | None, subscribe
         mtime=mtime,
         # Workshop size comes from Steam in refresh(); local projects are measured here.
         size=0 if source == "workshop" else _tree_size(project_dir),
-        installed=mtime,
+        downloaded=mtime,
     )
 
 
@@ -353,7 +343,6 @@ class Catalog:
                 else:
                     entries.append(entry)
 
-        _apply_install_dates(entries)
         entries.sort(key=lambda w: (0 if w.source == "workshop" else 1, w.title.lower(), w.ref))
         self.entries = entries
         self.by_ref = {w.ref: w for w in entries}
