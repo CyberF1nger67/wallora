@@ -83,8 +83,8 @@ def matches_facets(entry: dict[str, Any], date_key: str, size_key: str, now: flo
     """True if the wallpaper passes the download-date and size filters."""
     days = DATE_FILTER_DAYS.get(date_key)
     if days is not None:
-        downloaded = float(entry.get("downloaded") or 0)
-        if downloaded <= 0 or now - downloaded > days * 86400:
+        installed = float(entry.get("installed") or 0)
+        if installed <= 0 or now - installed > days * 86400:
             return False
     band = SIZE_FILTER_BANDS.get(size_key)
     if band is not None:
@@ -120,7 +120,7 @@ def sort_entries(entries: list[dict[str, Any]], key: str) -> list[dict[str, Any]
     if key == "name":
         return sorted(entries, key=lambda e: str(e.get("title") or "").lower())
     if key in ("newest", "oldest"):
-        return _sort_known_last(entries, lambda e: float(e.get("downloaded") or 0), key == "newest")
+        return _sort_known_last(entries, lambda e: float(e.get("installed") or 0), key == "newest")
     if key in ("largest", "smallest"):
         return _sort_known_last(entries, lambda e: int(e.get("size") or 0), key == "largest")
     return list(entries)

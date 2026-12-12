@@ -45,6 +45,7 @@ work. KDE desktop icons over the wallpaper and some engine features are experime
   global settings.
 - **Colour.** A colour-scheme button row (as in the wallpaper, greyscale, sepia, invert) and sliders
   for temperature, brightness, contrast, and saturation. Zero is neutral.
+- **Filter and sort.** Filter the library by install date and size, and sort it by newest or oldest install, name, or size. The install date is when the wallpaper's folder was created on disk.
 - **Stays on the desktop.** After unlock, resume from sleep, or the start of a desktop shell (DankMaterialShell, Plasma), the wallpaper surface is recreated so it is not stacked under the shell's own wallpaper.
 - **Resource saving.** Pause on a fullscreen window, screen lock, idle time, battery power, or an
   open regular window. Frame rate, render scale, and texture quality can be adjusted.
