@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from . import __version__, paths
+from . import restack
 from . import displays as displays_mod
 from . import engine as engine_mod
 from .daemon_status import StatusService
@@ -43,6 +44,13 @@ class Daemon:
     they reach the shared state through self.core.
     """
 
+    # Recreating renderer surfaces (see remap_renderers): sleep, unlock and shell start.
+    # Class-level defaults, so a daemon built without __init__ (tests) still works.
+    _wall_mark: float | None = None
+    _mono_mark: float | None = None
+    _was_locked = False
+    _shell_pids: frozenset[int] | None = None
+    _last_shell_remap = 0.0
     def __init__(self, config_path: Path | None = None, foreground: bool = True) -> None:
         paths.ensure_runtime_dirs()
         self.foreground = foreground
@@ -168,6 +176,18 @@ class Daemon:
         except OSError:
             pass
         LOG.info("wallora stopped")
+
+    def remap_renderers(self, reason: str) -> None:
+        """Recreate every renderer surface so it is the newest one in its layer again.
+
+        A desktop shell that creates its wallpaper surface after the renderer, or
+        recreates its surfaces on unlock or resume, is otherwise stacked above the
+        renderer.  Must be called with self.lock held.
+        """
+        LOG.info("Recreating renderer surfaces: %s", reason)
+        for name in list(self.processes):
+            self.retirement._retire(self.processes.pop(name))
+        self.reconcile(reason)
 
     def _renderers_alive(self) -> bool:
         """True while any renderer or X11 helper process of ours still exists."""
@@ -387,6 +407,12 @@ class Daemon:
             if self.stopped.is_set():
                 return
             self._ensure_kde_icons()
+            wall_now, mono_now = time.time(), time.monotonic()
+            if self._wall_mark is not None and restack.slept_between(
+                self._wall_mark, self._mono_mark, wall_now, mono_now
+            ):
+                self.remap_renderers("resumed from sleep")
+            self._wall_mark, self._mono_mark = wall_now, mono_now
             # Restart crashed renderers with exponential backoff.
             now = time.monotonic()
             for name, process in list(self.processes.items()):
@@ -432,6 +458,15 @@ class Daemon:
                 self._last_fullscreen_check = now
                 fullscreen_changed = self.windows.refresh()
                 system_changed = self.power.refresh()
-                if fullscreen_changed or system_changed:
+                was_locked, self._was_locked = self._was_locked, self.power.locked
+                shells = restack.shell_pids()
+                new_shell = self._shell_pids is not None and bool(shells - self._shell_pids)
+                self._shell_pids = shells
+                if was_locked and not self.power.locked:
+                    self.remap_renderers("screen unlocked")
+                elif new_shell and now - self._last_shell_remap >= 20.0:
+                    self._last_shell_remap = now
+                    self.remap_renderers("desktop shell started")
+                elif fullscreen_changed or system_changed:
                     self.reconcile("fullscreen or screen state changed")
 

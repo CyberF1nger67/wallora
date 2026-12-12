@@ -43,6 +43,7 @@ work. KDE desktop icons over the wallpaper and some engine features are experime
   global settings.
 - **Colour.** A colour-scheme button row (as in the wallpaper, greyscale, sepia, invert) and sliders
   for temperature, brightness, contrast, and saturation. Zero is neutral.
+- **Stays on the desktop.** After unlock, resume from sleep, or the start of a desktop shell (DankMaterialShell, Plasma), the wallpaper surface is recreated so it is not stacked under the shell's own wallpaper.
 - **Resource saving.** Pause on a fullscreen window, screen lock, idle time, battery power, or an
   open regular window. Frame rate, render scale, and texture quality can be adjusted.
 - **Presets** `performance`, `balanced`, and `quality`, applied with one command.
@@ -354,6 +355,7 @@ procedure are recorded in `engine-src/VENDORED.md`. The folder takes a few dozen
 - Some wallpapers use features the engine does not support yet. Such wallpapers are marked as
   unsupported.
 - KDE desktop icons over the wallpaper are experimental.
+- Keeping the wallpaper above the desktop shell (see Features) is covered by unit tests only. It has not been checked in a live DankMaterialShell/Niri or Plasma session, so timing may need adjustment.
 - `RenderContext.cpp` and `WallpaperApplication.cpp` were not compiled in the development
   environment (CEF was not available there). If the build fails in them, please send the error text:
   those are the first places where a fix may be needed.
