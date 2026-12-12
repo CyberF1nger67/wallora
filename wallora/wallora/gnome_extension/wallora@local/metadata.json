@@ -1,0 +1,8 @@
+{
+  "uuid": "wallora@local",
+  "name": "wallora",
+  "description": "Keeps XWayland wallpaper windows from wallora below desktop icons and normal windows on GNOME, and reports open windows so the wallpaper can pause.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "url": "https://github.com/Almamu/linux-wallpaperengine",
+  "version": 1
+}

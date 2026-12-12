@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Fast tests and lint without GTK and a display.
+  fast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyflakes
+      - run: python -m pyflakes wallora/src wallora/tests
+      - run: bash -n install.sh && bash -n wallora/scripts/install.sh && bash -n wallora/scripts/lib/packages.sh
+      # The render-scale change is a commit inside engine-src; nothing is patched at build time.
+      - name: engine-src contains the --render-scale flag
+        run: grep -q -- '--render-scale' engine-src/src/WallpaperEngine/Application/ApplicationContext.cpp
+      - run: wallora/scripts/test.sh fast
+
+  # GTK 4 GUI tests under Xvfb.
+  gui:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y gir1.2-gtk-4.0 python3-gi xvfb
+      - run: wallora/scripts/test.sh gui
+
+  # dnf (Fedora) path in a container: checks package selection with --dry-run.
+  fedora-dnf-plan:
+    runs-on: ubuntu-24.04
+    container: fedora:40
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y install python3 bash git
+      - run: cd wallora && WPE_PKG_FAMILY=dnf PYTHONPATH=src python3 -m unittest discover -s tests -p test_install_selection.py
