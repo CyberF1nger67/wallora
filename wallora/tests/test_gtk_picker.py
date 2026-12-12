@@ -5,6 +5,7 @@ Window tests need GTK 4 and a display (X11 or Wayland); without them they are sk
 
 from __future__ import annotations
 
+import itertools
 import os
 import tempfile
 import time
@@ -12,6 +13,13 @@ import unittest
 from pathlib import Path
 
 from wallora import gtk_picker, theme
+
+_APP_IDS = itertools.count(1)
+
+
+def next_app_id() -> str:
+    return f"{gtk_picker.APP_ID}.test{next(_APP_IDS)}"
+
 from wallora.pickerlogic import GB, MB
 
 HAVE_GTK = gtk_picker.available()
@@ -97,7 +105,8 @@ class WindowTests(unittest.TestCase):
                 "size": size, "installed": time.time() - days_ago * 86400,
             })
         self.request = FakeRequest(entries)
-        self.picker = gtk_picker.GtkPicker(self.request)
+        self.picker = gtk_picker.GtkPicker(
+            self.request, app_id=next_app_id())
         self.picker.app.register(None)
         self.picker._on_activate(self.picker.app)
         self.addCleanup(self._close)

@@ -35,7 +35,7 @@ __all__ = ["APP_ID", "GtkPicker", "available", "cover_pixbuf", "css_text", "run_
 class GtkPicker(GridMixin, DetailsMixin, FilterMixin):
     """Main window of the wallpaper library on GTK 4."""
 
-    def __init__(self, request: Callable[..., dict]) -> None:
+    def __init__(self, request: Callable[..., dict], app_id: str = APP_ID) -> None:
         self._request = request
         self._entries: list[dict[str, Any]] = []
         self._textures: dict[str, Any] = {}
@@ -54,7 +54,7 @@ class GtkPicker(GridMixin, DetailsMixin, FilterMixin):
         self._status_after_load: str | None = None
         # Factory for the confirmation dialog; tests replace it so no window opens.
         self.alert_factory: Callable[[], Any] = Gtk.AlertDialog
-        self.app = Gtk.Application(application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE)
+        self.app = Gtk.Application(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
         self.app.connect("activate", self._on_activate)
 
     # ----- launch -----------------------------------------------------

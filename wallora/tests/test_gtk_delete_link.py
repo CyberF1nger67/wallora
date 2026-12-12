@@ -6,11 +6,19 @@ and the user's answer is set in the test. GTK 4 and a display are required; with
 
 from __future__ import annotations
 
+import itertools
 import os
 import unittest
 from unittest import mock
 
 from wallora import gtk_common, gtk_picker
+
+_APP_IDS = itertools.count(1)
+
+
+def next_app_id() -> str:
+    return f"{gtk_picker.APP_ID}.test{next(_APP_IDS)}"
+
 from tests.test_gtk_picker import FakeRequest, pump_until, write_jpeg
 
 HAVE_GTK = gtk_common.available()
@@ -85,7 +93,8 @@ class DeleteAndLinkTests(unittest.TestCase):
                          "type": "video", "preview": str(preview), "tags": [], "audio": False,
                          "supported": True}]
         self.request = DeleteRequest(self.entries)
-        self.picker = gtk_picker.GtkPicker(self.request)
+        self.picker = gtk_picker.GtkPicker(
+            self.request, app_id=next_app_id())
         self.picker.app.register(None)
         self.picker._on_activate(self.picker.app)
         self.addCleanup(self.picker.window.destroy)

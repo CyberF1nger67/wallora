@@ -5,12 +5,20 @@ GTK 4 and a display are required; without them the tests are skipped.
 
 from __future__ import annotations
 
+import itertools
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from wallora import gtk_common, gtk_picker
+
+_APP_IDS = itertools.count(1)
+
+
+def next_app_id() -> str:
+    return f"{gtk_picker.APP_ID}.test{next(_APP_IDS)}"
+
 from wallora.gtk_preview import PreviewWindow
 from tests.test_gtk_picker import FakeRequest, pump_until, write_jpeg
 
@@ -38,7 +46,8 @@ class PreviewTests(unittest.TestCase):
                             "title": title, "type": "video", "preview": str(preview),
                             "tags": [], "audio": False, "supported": True})
         self.request = FakeRequest(entries)
-        self.picker = gtk_picker.GtkPicker(self.request)
+        self.picker = gtk_picker.GtkPicker(
+            self.request, app_id=next_app_id())
         self.picker.app.register(None)
         self.picker._on_activate(self.picker.app)
         self.addCleanup(self._cleanup)
