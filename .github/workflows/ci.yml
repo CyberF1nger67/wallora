@@ -16,9 +16,12 @@ jobs:
       - run: pip install pyflakes
       - run: python -m pyflakes wallora/src wallora/tests
       - run: bash -n install.sh && bash -n wallora/scripts/install.sh && bash -n wallora/scripts/lib/packages.sh
-      # The render-scale change is a commit inside engine-src; nothing is patched at build time.
-      - name: engine-src contains the --render-scale flag
-        run: grep -q -- '--render-scale' engine-src/src/WallpaperEngine/Application/ApplicationContext.cpp
+      # The render-scale change lives in the fork at the pinned commit.
+      - name: engine fork at the pinned commit contains --render-scale
+        run: |
+          git clone --quiet https://github.com/CyberF1nger67/linux-wallpaperengine.git /tmp/engine
+          git -C /tmp/engine checkout --quiet 183eea7d3d5e11800c235f34ee57941ceb872664
+          grep -q -- '--render-scale' /tmp/engine/src/WallpaperEngine/Application/ApplicationContext.cpp
       - run: wallora/scripts/test.sh fast
 
   # GTK 4 GUI tests under Xvfb.

@@ -1,4 +1,3 @@
-**English** | [Русский](README.ru.md)
 # wallora
 
 **Wallpaper Engine live wallpapers on Linux.** Use your Steam and Workshop library as your desktop
@@ -6,6 +5,8 @@ background, and control everything from the terminal or a graphical picker.
 
 wallora is not affiliated with Valve, Steam, or Wallpaper Engine. You need a Wallpaper Engine
 license on Steam to use the wallpapers.
+
+Русская версия: [README.ru.md](README.ru.md).
 
 ## About
 
@@ -95,7 +96,7 @@ The `wallora` wrapper is always installed. The rest is optional:
 
 | Component | What it installs |
 |---|---|
-| `engine` | builds the `linux-wallpaperengine` engine from `engine-src` (needed to show wallpapers; CEF ~1 GB, 10–30 minutes; build packages only for Fedora) |
+| `engine` | builds the `linux-wallpaperengine` engine from the fork at a pinned commit (needed to show wallpapers; CEF ~1 GB, 10–30 minutes; build packages only for Fedora) |
 | `gtk` | the GTK 4 picker (the main window, native on Wayland): `gtk4`, `python3-gobject` / `gir1.2-gtk-4.0`, `python3-gi` |
 
 In the menu, a number toggles an item with the space bar, Enter continues, `a` selects all, and
@@ -149,8 +150,8 @@ sudo dnf install -y --allowerasing libavcodec-freeworld mpv mpv-devel
 
 ### Building the engine by hand
 
-The engine sources are already in `engine-src` together with their submodules, so no network access
-is needed for them. The network is needed only for CEF (about 1 GB). To build without the network,
+The engine sources are cloned from the fork at the pinned commit into `wallora/vendor/linux-wallpaperengine`,
+with their submodules. The network is needed for that clone and for CEF (about 1 GB). To build without the network,
 download the `cef_binary_<version>_<platform>.tar.bz2` archive beforehand and pass it with
 `wallora/scripts/build-engine.sh --cef-tarball FILE` (or the `WPE_CEF_TARBALL` variable). Without an
 archive, CMake downloads it itself, and a corrupt archive is detected by its SHA-1 and downloaded
@@ -158,7 +159,10 @@ again. The container build also pulls its image from the network; for a fully of
 `--native`.
 
 ```bash
-cd engine-src
+git clone https://github.com/CyberF1nger67/linux-wallpaperengine.git wallora/vendor/linux-wallpaperengine
+git -C wallora/vendor/linux-wallpaperengine checkout 183eea7d3d5e11800c235f34ee57941ceb872664
+git -C wallora/vendor/linux-wallpaperengine submodule update --init --recursive
+cd wallora/vendor/linux-wallpaperengine
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
 cmake --build build -j$(nproc)
 ```
@@ -175,8 +179,8 @@ This does what the project installer does:
 ```bash
 PREFIX=~/.local/opt/wallora/engine
 mkdir -p "$PREFIX"
-cp -a engine-src/build/output/. "$PREFIX/"
-cp -a engine-src/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
+cp -a wallora/vendor/linux-wallpaperengine/build/output/. "$PREFIX/"
+cp -a wallora/vendor/linux-wallpaperengine/build/lib/libkissfft* "$PREFIX/" 2>/dev/null || true
 chmod +x "$PREFIX/linux-wallpaperengine"
 ```
 
@@ -213,7 +217,7 @@ Set `"render_scale": 1.0` in the configuration. The old engine can be restored f
 
 ### Changing the engine
 
-The local engine changes are commits on top of upstream in the engine fork (see `engine-src/VENDORED.md`).
+The local engine changes are commits on top of upstream in the engine fork (see `docs/ENGINE.md`).
 Installing and building do not modify the sources.
 
 ### GTK 4 picker on Wayland
@@ -293,9 +297,9 @@ created on first start. State is kept in `~/.local/state/wallora`, the cache in 
 - **The daemon** keeps one render process per monitor, restarts the ones that crash, and watches
   monitor hot-plug and fullscreen windows.
 - **The engine** is [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) at commit
-  `a0ddce5` with local changes (render scale, colour, texture quality, CEF check). A copy is kept in
-  `engine-src/`; the changes are also kept as commits on top of upstream in the engine fork, see
-  `engine-src/VENDORED.md`.
+  `a0ddce5` with local changes (render scale, colour, texture quality, CEF check). It is cloned from the fork
+  at build time, pinned to `183eea7`; the changes are commits on top of upstream in the fork, see
+  `docs/ENGINE.md`.
 - **The protocol** between the CLI, the windows, and the daemon is one table in `protocol.py`.
   Settings are one registry in `options.py`, so a new setting is one line.
 
@@ -308,7 +312,7 @@ created on first start. State is kept in `~/.local/state/wallora`, the cache in 
 | `wallora/scripts/` | engine build, service installation, test runner |
 | `wallora/native/` | `wallora-x11-helper` (C) |
 | `wallora/gnome_extension/` | GNOME extension for desktop icons |
-| `engine-src/` | vendored linux-wallpaperengine engine |
+| `wallora/vendor/` | linux-wallpaperengine, cloned at build time (git-ignored) |
 | `install.sh` | installer |
 | `THIRD_PARTY_NOTICES.md` | licences of the bundled third-party code |
 
@@ -333,7 +337,7 @@ hung test cannot block the run. The GUI tests need `gir1.2-gtk-4.0`, `python3-gi
 `xvfb-run` they are skipped with a message.
 
 Lint and CI: `.github/workflows/ci.yml`. CI runs pyflakes, syntax-checks the shell scripts, checks
-that the `--render-scale` flag is in `engine-src`, runs the fast and GUI tests, and checks the
+that the `--render-scale` flag is in the pinned fork commit, runs the fast and GUI tests, and checks the
 package selection of the Fedora `dnf` path with `--dry-run`.
 
 ### Manual check before a release (Fedora, dnf)
@@ -346,9 +350,9 @@ package selection of the Fedora `dnf` path with `--dry-run`.
 
 ## Engine sources
 
-`engine-src/` is vendored, so building works offline. The upstream base commit and the update
-procedure are recorded in `engine-src/VENDORED.md`. The folder takes a few dozen megabytes in git;
-`git gc` shrinks `.git`, but the sources stay.
+The engine sources are not stored in this repository. `wallora/scripts/build-engine.sh` and `install.sh` clone
+the fork `CyberF1nger67/linux-wallpaperengine` at commit `183eea7` into `wallora/vendor/` (git-ignored). The base
+commit, the list of local changes and the update procedure are in [docs/ENGINE.md](docs/ENGINE.md).
 
 ## Known limitations
 
@@ -367,6 +371,6 @@ procedure are recorded in `engine-src/VENDORED.md`. The folder takes a few dozen
 wallora is licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 The same license text is also kept in `wallora/LICENSE` for the Python package.
 
-The bundled linux-wallpaperengine engine (`engine-src/`) is licensed under GPL-3.0, see
-[engine-src/LICENSE](engine-src/LICENSE). Other third-party code is listed, with its licences, in
+The linux-wallpaperengine engine, cloned from the fork at build time, is licensed under GPL-3.0, see
+[LICENSE](https://github.com/CyberF1nger67/linux-wallpaperengine/blob/183eea7d3d5e11800c235f34ee57941ceb872664/LICENSE). Other third-party code is listed, with its licences, in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
