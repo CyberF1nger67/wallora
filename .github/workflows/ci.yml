@@ -16,10 +16,8 @@ jobs:
       - run: pip install pyflakes
       - run: python -m pyflakes wallora/src wallora/tests
       - run: bash -n install.sh && bash -n wallora/scripts/install.sh && bash -n wallora/scripts/lib/packages.sh
-      # The patch must apply cleanly to a clean engine-src, and a second run must be skipped.
-      # Work on a copy so the working tree is not changed.
-      # The render-scale change is a commit inside engine-src (no build-time patching).
-      - name: Флаг --render-scale есть в engine-src
+      # The render-scale change is a commit inside engine-src; nothing is patched at build time.
+      - name: engine-src contains the --render-scale flag
         run: grep -q -- '--render-scale' engine-src/src/WallpaperEngine/Application/ApplicationContext.cpp
       - run: wallora/scripts/test.sh fast
 
