@@ -221,7 +221,7 @@ _EN: dict[str, str] = {
     "Фильтры": "Filters",
     "Фильтр": "Filter",
     "Фильтры и сортировка": "Filters and sort",
-    "Дата скачивания": "Download date",
+    "Дата установки": "Install date",
     "Вес": "Size",
     "Любая": "Any",
     "Любой": "Any",

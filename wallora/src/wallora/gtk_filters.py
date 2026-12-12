@@ -91,7 +91,7 @@ class FilterMixin:
         header.append(self.filter_reset)
         panel.append(header)
 
-        panel.append(make_section(tr("Дата скачивания")))
+        panel.append(make_section(tr("Дата установки")))
         self._date_buttons = self._chip_group(panel, "date", DATE_FILTERS, self._date_key, date_filter_label)
         panel.append(make_section(tr("Вес")))
         self._size_buttons = self._chip_group(panel, "size", SIZE_FILTERS, self._size_key, size_filter_label)
