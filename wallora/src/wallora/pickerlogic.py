@@ -95,6 +95,44 @@ def matches_facets(entry: dict[str, Any], date_key: str, size_key: str, now: flo
     return True
 
 
+# ----- sorting ------------------------------------------------------------------
+#
+# "default" keeps the catalogue order (Workshop first, then by title).  Wallpapers
+# whose date or size is unknown always go last, whichever direction is chosen.
+
+SORT_KEYS = ("default", "newest", "oldest", "name", "largest", "smallest")
+
+
+def sort_label(key: str) -> str:
+    labels = {
+        "default": tr("По умолчанию"),
+        "newest": tr("Сначала новые"),
+        "oldest": tr("Сначала старые"),
+        "name": tr("По названию"),
+        "largest": tr("Сначала большие"),
+        "smallest": tr("Сначала маленькие"),
+    }
+    return labels[key]
+
+
+def sort_entries(entries: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+    """Return the wallpapers in the order for the sort key; the input list is not changed."""
+    if key == "name":
+        return sorted(entries, key=lambda e: str(e.get("title") or "").lower())
+    if key in ("newest", "oldest"):
+        return _sort_known_last(entries, lambda e: float(e.get("downloaded") or 0), key == "newest")
+    if key in ("largest", "smallest"):
+        return _sort_known_last(entries, lambda e: int(e.get("size") or 0), key == "largest")
+    return list(entries)
+
+
+def _sort_known_last(entries, value, descending: bool) -> list[dict[str, Any]]:
+    known = [e for e in entries if value(e) > 0]
+    unknown = [e for e in entries if value(e) <= 0]
+    known.sort(key=value, reverse=descending)
+    return known + unknown
+
+
 def display_choices(displays: list[dict[str, Any]]) -> list[str]:
     names = ["all"]
     if any(d.get("primary") for d in displays):

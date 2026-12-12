@@ -11,12 +11,17 @@ from . import theme
 from .gtk_common import (
     CARD_W, GLib, Gdk, Gtk, Pango, THUMB_H, THUMB_POOL, cover_pixbuf, muted_label, run_background,
 )
-from .pickerlogic import TYPE_NAMES, filter_entries, matches_facets
+from .pickerlogic import TYPE_NAMES, filter_entries, matches_facets, sort_entries
 
 SEARCH_DELAY_MS = 150
 
 
 class GridMixin:
+    # Sort order of the cards; set from the filter panel (see FilterMixin).
+    _sort_key: str = "default"
+    # id(entry) -> position in the chosen order; read by _sort_cards.
+    _sort_ranks: dict[int, int] = {}
+
     """Methods that GtkPicker inherits (state is kept on the instance)."""
 
     def _build_grid(self) -> Gtk.Widget:
@@ -34,6 +39,7 @@ class GridMixin:
         self.flow.set_margin_end(10)
         self.flow.set_margin_bottom(10)
         self.flow.set_filter_func(self._filter_card)
+        self.flow.set_sort_func(self._sort_cards)
         self.flow.connect("selected-children-changed", self._on_selection_changed)
 
         # Viewport scrolls to focus by itself and moves the grid on mouse clicks.
@@ -81,6 +87,7 @@ class GridMixin:
         self._selected = None
         for entry in self._entries:
             self.flow.append(self._make_card(entry))
+        self._update_sort_ranks()
         self.flow.invalidate_filter()
         self._set_selection_enabled(False)
         self._show_sidebar(None)
@@ -130,6 +137,17 @@ class GridMixin:
         child.set_child(box)
         self._load_thumb(entry.get("preview"), (CARD_W - 4, THUMB_H - 4), picture)
         return child
+
+    def _update_sort_ranks(self) -> None:
+        ordered = sort_entries(self._entries, self._sort_key)
+        self._sort_ranks = {id(entry): rank for rank, entry in enumerate(ordered)}
+        self.flow.invalidate_sort()
+
+    def _sort_cards(self, first: Gtk.FlowBoxChild, second: Gtk.FlowBoxChild) -> int:
+        unknown = len(self._entries)
+        a = self._sort_ranks.get(id(getattr(first, "entry", None)), unknown)
+        b = self._sort_ranks.get(id(getattr(second, "entry", None)), unknown)
+        return (a > b) - (a < b)
 
     def _filter_card(self, child: Gtk.FlowBoxChild) -> bool:
         entry = getattr(child, "entry", None)

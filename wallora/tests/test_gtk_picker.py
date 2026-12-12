@@ -152,6 +152,15 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(self.picker._date_buttons["any"].get_active())
         self.assertIn("Обоев: 3", self.picker.status.get_text())
 
+    def test_sort_reorders_the_cards_without_touching_the_filter_badge(self) -> None:
+        self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
+        self.picker._sort_buttons["newest"].set_active(True)
+        self.assertTrue(pump_until(lambda: [c.entry["title"] for c in self._cards()] == ["Night city", "Rain", "Forest"]))
+        self.picker._sort_buttons["smallest"].set_active(True)
+        self.assertTrue(pump_until(lambda: [c.entry["title"] for c in self._cards()] == ["Rain", "Night city", "Forest"]))
+        self.assertFalse(self.picker.filter_badge.get_visible())
+        self.assertFalse(self.picker.filter_reset.get_sensitive())
+
     def test_selecting_a_card_enables_apply_and_applies_it(self) -> None:
         self.assertTrue(pump_until(lambda: len(self._cards()) == 3))
         self.assertFalse(self.picker.apply_button.get_sensitive())

@@ -13,6 +13,7 @@ from . import theme
 from .gtk_common import Gdk, Gsk, Gtk, make_button, muted_label
 from .gtk_store_widgets import make_chip, make_grid, make_label, make_section
 from .pickerlogic import (
+    SORT_KEYS, sort_label,
     DATE_FILTERS, SIZE_FILTERS, date_filter_label, facets_active, size_filter_label,
 )
 
@@ -53,7 +54,7 @@ class FilterMixin:
         # that shows how many filters are on.
         self.filter_menu = Gtk.MenuButton()
         self.filter_menu.add_css_class("filter")
-        self.filter_menu.set_tooltip_text(tr("Фильтр по дате скачивания и весу"))
+        self.filter_menu.set_tooltip_text(tr("Фильтры и сортировка"))
         self.filter_menu.set_size_request(theme.CONTROL_H, theme.CONTROL_H)
 
         self.filter_icon = FunnelIcon()
@@ -94,6 +95,8 @@ class FilterMixin:
         self._date_buttons = self._chip_group(panel, "date", DATE_FILTERS, self._date_key, date_filter_label)
         panel.append(make_section(tr("Вес")))
         self._size_buttons = self._chip_group(panel, "size", SIZE_FILTERS, self._size_key, size_filter_label)
+        panel.append(make_section(tr("Сортировка")))
+        self._sort_buttons = self._chip_group(panel, "sort", SORT_KEYS, self._sort_key, sort_label)
 
         self.filter_count = muted_label("")
         self.filter_count.set_margin_top(12)
@@ -125,6 +128,11 @@ class FilterMixin:
     def _on_chip_toggled(self, button: Gtk.ToggleButton, group: str, key: str) -> None:
         if not button.get_active():
             return  # the chip that was switched off; the newly chosen one reports the change
+        if group == "sort":
+            # Sorting is not a filter: it does not change the badge or the reset button.
+            self._sort_key = key
+            self._update_sort_ranks()
+            return
         if group == "date":
             self._date_key = key
         else:

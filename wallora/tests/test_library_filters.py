@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 
 from wallora import i18n
-from wallora.pickerlogic import GB, MB, facets_active, matches_facets
+from wallora.pickerlogic import GB, MB, SORT_KEYS, facets_active, matches_facets, sort_entries
 
 NOW = 1_700_000_000.0
 DAY = 86400
@@ -55,6 +55,51 @@ class FacetRulesTests(unittest.TestCase):
         self.assertEqual(size_filter_label("large"), "over 1 GB")
         i18n.set_language("ru")
         self.assertEqual(date_filter_label("week"), "за 7 дней")
+
+
+class SortTests(unittest.TestCase):
+    def setUp(self):
+        self.entries = [
+            {"title": "Rain", "size": 50 * MB, "downloaded": NOW - 2 * DAY},
+            {"title": "Forest", "size": 2 * GB, "downloaded": NOW - 100 * DAY},
+            {"title": "Night city", "size": 300 * MB, "downloaded": NOW - 1 * DAY},
+        ]
+
+    def titles(self, key):
+        return [e["title"] for e in sort_entries(self.entries, key)]
+
+    def test_newest_and_oldest_use_the_download_time(self):
+        self.assertEqual(self.titles("newest"), ["Night city", "Rain", "Forest"])
+        self.assertEqual(self.titles("oldest"), ["Forest", "Rain", "Night city"])
+
+    def test_name_is_case_insensitive(self):
+        entries = [{"title": "b"}, {"title": "A"}, {"title": "c"}]
+        self.assertEqual([e["title"] for e in sort_entries(entries, "name")], ["A", "b", "c"])
+
+    def test_largest_and_smallest_use_the_size(self):
+        self.assertEqual(self.titles("largest"), ["Forest", "Night city", "Rain"])
+        self.assertEqual(self.titles("smallest"), ["Rain", "Night city", "Forest"])
+
+    def test_unknown_dates_and_sizes_always_go_last(self):
+        entries = [{"title": "none", "size": 0, "downloaded": 0}, {"title": "known", "size": MB, "downloaded": NOW}]
+        for key in ("newest", "oldest", "largest", "smallest"):
+            self.assertEqual([e["title"] for e in sort_entries(entries, key)], ["known", "none"], key)
+
+    def test_default_keeps_the_catalogue_order_and_input_is_not_changed(self):
+        before = [dict(e) for e in self.entries]
+        self.assertEqual(self.titles("default"), ["Rain", "Forest", "Night city"])
+        for key in SORT_KEYS:
+            sort_entries(self.entries, key)
+        self.assertEqual(self.entries, before)
+
+    def test_sort_labels_are_translated(self):
+        from wallora.pickerlogic import sort_label
+        i18n.set_language("en")
+        try:
+            self.assertEqual(sort_label("newest"), "Newest first")
+            self.assertEqual(sort_label("name"), "By name")
+        finally:
+            i18n.set_language("ru")
 
 
 if __name__ == "__main__":
