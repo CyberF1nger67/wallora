@@ -1,3 +1,4 @@
+**English** | [Русский](README.ru.md)
 # wallora
 
 **Wallpaper Engine live wallpapers on Linux.** Use your Steam and Workshop library as your desktop

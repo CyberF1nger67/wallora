@@ -1,3 +1,4 @@
+[English](README.md) | **Русский**
 # wallora
 
 **Живые обои Wallpaper Engine на Linux.** Используйте библиотеку Steam и Workshop как фон рабочего
