@@ -7,8 +7,6 @@
 wallora не связана с Valve, Steam или Wallpaper Engine. Чтобы пользоваться обоями, нужна лицензия
 Wallpaper Engine в Steam.
 
-English version: [README.md](README.md).
-
 ## О проекте
 
 wallora позволяет использовать библиотеку Wallpaper Engine из Steam на Linux. Проект состоит из трёх

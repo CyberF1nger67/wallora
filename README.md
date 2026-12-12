@@ -7,8 +7,6 @@ background, and control everything from the terminal or a graphical picker.
 wallora is not affiliated with Valve, Steam, or Wallpaper Engine. You need a Wallpaper Engine
 license on Steam to use the wallpapers.
 
-Русская версия: [README.ru.md](README.ru.md).
-
 ## About
 
 wallora lets you use your Steam Wallpaper Engine library on Linux. The project has three parts:
