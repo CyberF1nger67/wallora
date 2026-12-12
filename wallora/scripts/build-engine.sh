@@ -19,9 +19,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UPSTREAM="https://github.com/Almamu/linux-wallpaperengine.git"
+UPSTREAM="https://github.com/CyberF1nger67/linux-wallpaperengine.git"
 # Tested upstream revision (2026-10-30).  Update deliberately.
-DEFAULT_REF="${WPE_ENGINE_REF:-a0ddce586e9ff12e9d31ca6b103f6036cc1b68fe}"
+DEFAULT_REF="${WPE_ENGINE_REF:-wallora}"
 FEDORA_VERSION="${WPE_FEDORA_VERSION:-$(rpm -E %fedora 2>/dev/null || echo 45)}"
 IMAGE="${WPE_BUILD_IMAGE:-wallora-build:${FEDORA_VERSION}}"
 # The renderer source is the engine-src folder next to the wallora folder
