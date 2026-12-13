@@ -31,6 +31,7 @@ CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/wallora"
 UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 UNIT="$UNIT_DIR/wallora.service"
 EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/wallora@local"
+CINNAMON_EXT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/cinnamon/extensions/wallora@local"
 ENGINE_DIR="${WPE_ENGINE_PREFIX:-$HOME/.local/opt/wallora/engine}"
 
 DO_DEPS=0
@@ -40,6 +41,7 @@ START=0
 UNINSTALL=0
 PURGE=0
 GNOME_EXT="auto"
+CINNAMON_EXT="auto"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -52,6 +54,8 @@ while [[ $# -gt 0 ]]; do
         --purge) PURGE=1 ;;
         --gnome) GNOME_EXT="yes" ;;
         --no-gnome) GNOME_EXT="no" ;;
+        --cinnamon) CINNAMON_EXT="yes" ;;
+        --no-cinnamon) CINNAMON_EXT="no" ;;
         --help|-h)
             sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -79,6 +83,33 @@ if [[ "$(uname -s)" != "Linux" ]]; then
     die "This application only runs on Linux."
 fi
 
+# Cinnamon keeps the list of enabled extensions in gsettings.  These helpers add
+# or remove wallora@local there and keep every other entry as it is.
+cinnamon_set_enabled() {
+    local action="$1" current updated
+    current="$(gsettings get org.cinnamon enabled-extensions 2>/dev/null)" || return 1
+    updated="$(python3 - "$action" "$current" <<'PY'
+import ast, sys
+action, raw = sys.argv[1], sys.argv[2].strip()
+if raw.startswith("@as"):
+    raw = raw[3:].strip()
+try:
+    items = [str(item) for item in ast.literal_eval(raw)]
+except (ValueError, SyntaxError):
+    items = []
+items = [item for item in items if item != "wallora@local"]
+if action == "enable":
+    items.append("wallora@local")
+print(repr(items))
+PY
+)" || return 1
+    gsettings set org.cinnamon enabled-extensions "$updated"
+}
+
+cinnamon_disable_extension() {
+    cinnamon_set_enabled disable
+}
+
 if [[ "$UNINSTALL" == "1" ]]; then
     # Stop the daemon first: a daemon started by hand (not by the service) would keep running.
     if [[ -x "$PREFIX/bin/wallora" ]]; then
@@ -90,7 +121,10 @@ if [[ "$UNINSTALL" == "1" ]]; then
     systemctl --user disable wallora.service 2>/dev/null || true
     rm -f "$UNIT" "$PREFIX/bin/wallora" "$PREFIX/bin/wallora-x11-helper"
     systemctl --user daemon-reload 2>/dev/null || true
-    rm -rf "$DATA_DIR" "$EXT_DIR"
+    rm -rf "$DATA_DIR" "$EXT_DIR" "$CINNAMON_EXT_DIR"
+    if have gsettings; then
+        cinnamon_disable_extension || true
+    fi
     if [[ "$PURGE" == "1" ]]; then
         rm -rf "$CONFIG_DIR" "${XDG_STATE_HOME:-$HOME/.local/state}/wallora"
         say "Removed configuration and state as well."
@@ -382,6 +416,53 @@ if [[ "$GNOME_EXT" == "yes" ]]; then
     else
         warn "Install gnome-shell's gnome-extensions tool, then enable wallora@local."
     fi
+fi
+
+# ---------------------------------------------------------------------------
+# Cinnamon extension (reports open windows so the wallpaper can pause)
+
+# Cinnamon is detected from the session variables, and as a fallback from a running
+# cinnamon process, so the check also works under sudo or when the variables are cleared.
+cinnamon_detected() {
+    local hint="${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}:${DESKTOP_SESSION:-}"
+    [[ "${hint,,}" == *cinnamon* ]] && return 0
+    pgrep -x cinnamon >/dev/null 2>&1 && return 0
+    return 1
+}
+
+if [[ "$CINNAMON_EXT" == "auto" ]]; then
+    if cinnamon_detected; then CINNAMON_EXT="yes"; else CINNAMON_EXT="no"; fi
+fi
+if [[ "$CINNAMON_EXT" == "yes" ]]; then
+    say "Installing Cinnamon extension"
+    rm -rf "$CINNAMON_EXT_DIR"
+    mkdir -p "$(dirname "$CINNAMON_EXT_DIR")"
+    cp -a "$ROOT/cinnamon_extension/wallora@local" "$CINNAMON_EXT_DIR"
+    # Cinnamon refuses an extension whose cinnamon-version list does not contain the
+    # running release. Without the field the extension loads on any version.
+    python3 - "$CINNAMON_EXT_DIR/metadata.json" <<'PYMETA'
+import json, sys
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    meta = json.load(f)
+meta.pop("cinnamon-version", None)
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(meta, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+PYMETA
+    enabled=""
+    if have gsettings && cinnamon_set_enabled enable; then
+        enabled="$(gsettings get org.cinnamon enabled-extensions 2>/dev/null || true)"
+    fi
+    if [[ "$enabled" == *"wallora@local"* ]]; then
+        say "Enabled wallora@local in Cinnamon"
+        warn "Log out and back in so Cinnamon loads the extension (Wayland cannot restart it)."
+    else
+        warn "Could not enable the Cinnamon extension automatically."
+        warn "Open System Settings -> Extensions, enable 'wallora', then log out and back in."
+    fi
+else
+    say "Not a Cinnamon session: Cinnamon extension skipped"
 fi
 
 # ---------------------------------------------------------------------------

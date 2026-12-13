@@ -1,0 +1,7 @@
+{
+  "uuid": "wallora@local",
+  "name": "wallora",
+  "description": "Reports open windows on each monitor so the Wallpaper Engine wallpaper can pause or unload while a window covers it.",
+  "url": "https://github.com/Almamu/linux-wallpaperengine",
+  "version": 1
+}

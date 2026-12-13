@@ -48,6 +48,10 @@ class Session:
         return "KDE" in self.desktop.upper() or "PLASMA" in self.desktop.upper()
 
     @property
+    def is_cinnamon(self) -> bool:
+        return "CINNAMON" in self.desktop.upper()
+
+    @property
     def is_niri(self) -> bool:
         return "NIRI" in self.desktop.upper() or bool(os.environ.get("NIRI_SOCKET"))
 
@@ -196,6 +200,17 @@ def choose_backend(session: Session | None = None, requested: str = "auto") -> s
         return BACKEND_X11_ROOT
     protocols = wayland_protocols()
     layer = "zwlr_layer_shell_v1" in protocols
+    if session.is_cinnamon:
+        # Muffin, Cinnamon's compositor on Wayland, does not expose
+        # wlr-layer-shell either, so the wallpaper uses the same XWayland
+        # desktop window as on GNOME.  Without this check a missing
+        # wayland-info would pick layer-shell, which Cinnamon cannot show.
+        if session.x11:
+            return BACKEND_X11_DESKTOP
+        raise EngineError(
+            "Cinnamon on Wayland was detected but XWayland is unavailable. "
+            "Enable XWayland (it is on by default in Cinnamon)."
+        )
     if session.is_gnome:
         # Mutter does not expose wlr-layer-shell.  Even if a future version
         # does, an XWayland desktop window keeps GNOME's own desktop icons on

@@ -13,6 +13,7 @@ from . import engine as engine_mod
 from .catalog import CatalogError
 from .engine import EngineError
 from .fullscreen import WindowWatcher
+from .shell import run_text
 
 LOG = logging.getLogger("wallora.daemon")
 
@@ -237,6 +238,19 @@ class StatusService:
                 "Run ./install.sh",
             )
             data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+            if session.is_cinnamon:
+                cinnamon = data_home / "cinnamon/extensions/wallora@local/extension.js"
+                enabled = "wallora@local" in run_text(
+                    ["gsettings", "get", "org.cinnamon", "enabled-extensions"]
+                )
+                add(
+                    "cinnamon_extension",
+                    cinnamon.is_file() and enabled,
+                    "Cinnamon extension: "
+                    + ("installed and enabled" if cinnamon.is_file() and enabled
+                       else ("installed but not enabled" if cinnamon.is_file() else "missing")),
+                    "Run ./install.sh, then log out and back in (Cinnamon on Wayland reads extensions at login)",
+                )
             extension = data_home / "gnome-shell/extensions/wallora@local/extension.js"
             if self.core.config.engine.get("desktop_icons", True) and session.is_gnome:
                 icons = icons_mod.status()

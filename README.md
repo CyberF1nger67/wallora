@@ -24,7 +24,7 @@ The project is meant for personal use on a Linux desktop. It does not distribute
 does not get around licensing: the library comes from your own Steam account, and Workshop
 wallpapers require a Wallpaper Engine license.
 
-**Requirements:** Linux with Wayland (layer-shell; GNOME through XWayland) or X11, Steam, a
+**Requirements:** Linux with Wayland (layer-shell; GNOME and Cinnamon through XWayland) or X11, Steam, a
 Wallpaper Engine license, and Python 3.10+. The picker needs GTK 4 with PyGObject. Building the
 engine takes 10–30 minutes and about 1 GB for CEF.
 
@@ -61,6 +61,7 @@ work. KDE desktop icons over the wallpaper and some engine features are experime
 | KDE Plasma (Wayland) | native Wayland layer surface (`layer-shell`); KDE desktop icons over the wallpaper are experimental |
 | Niri and wlroots compositors | native Wayland layer surface (`layer-shell`) |
 | GNOME (Wayland) | XWayland: the render window becomes a background window through `wallora-x11-helper`; desktop icons come from the Desktop Icons NG extension |
+| Cinnamon (Wayland) | XWayland, as on GNOME; the `wallora` Cinnamon extension reports open windows so pause and unload on fullscreen work. Log out and back in after the first install |
 | X11 | the renderer draws directly onto the root window |
 
 The main build platform is Fedora: the engine's build dependencies are mapped for dnf only. On
@@ -115,6 +116,9 @@ To check the choice without installing anything: `./install.sh --components gtk 
 
 If the packages are already installed: `./install.sh --no-deps --render-scale 0.75`.
 
+On Cinnamon the installer also installs and enables the `wallora` Cinnamon extension. Log out and back
+in after the first install, because Cinnamon on Wayland loads extensions only at login.
+
 The installer in the project root is the main entry point. It installs system packages, builds the
 engine, chooses the windows, and then runs the wrapper stage itself. `wallora/scripts/install.sh`
 is an internal stage for the wrapper and the systemd service. Run it directly only to reinstall the
@@ -123,7 +127,7 @@ service or the wrapper, for example `./wallora/scripts/install.sh --skip-engine`
 ### Uninstalling
 
 ```bash
-./wallora/scripts/install.sh --uninstall           # removes the wrapper, the user service and the GNOME extension
+./wallora/scripts/install.sh --uninstall           # removes the wrapper, the user service and the GNOME and Cinnamon extensions
 ./wallora/scripts/install.sh --uninstall --purge   # also removes the configuration and state
 ```
 
@@ -280,7 +284,7 @@ created on first start. State is kept in `~/.local/state/wallora`, the cache in 
 ```
  CLI (wallora) ──┐
  GTK picker ─────┼──► control socket (JSON) ──► daemon
- GNOME extension ┘                               │
+ GNOME/Cinnamon  ┘                               │
                        ┌─────────────────────────┼───────────────┐
                        ▼                         ▼               ▼
               renderer for monitor 1    renderer for monitor 2   …
@@ -307,7 +311,8 @@ created on first start. State is kept in `~/.local/state/wallora`, the cache in 
 | `wallora/tests/` | tests (`unittest`) |
 | `wallora/scripts/` | engine build, service installation, test runner |
 | `wallora/native/` | `wallora-x11-helper` (C) |
-| `wallora/gnome_extension/` | GNOME extension for desktop icons |
+| `wallora/gnome_extension/` | GNOME Shell extension: desktop icons and open-window state |
+| `wallora/cinnamon_extension/` | Cinnamon extension: open-window state for pause and unload on fullscreen |
 | `engine-src/` | vendored linux-wallpaperengine engine |
 | `install.sh` | installer |
 | `THIRD_PARTY_NOTICES.md` | licences of the bundled third-party code |
@@ -357,6 +362,9 @@ procedure are recorded in `engine-src/VENDORED.md`. The folder takes a few dozen
 - Some wallpapers use features the engine does not support yet. Such wallpapers are marked as
   unsupported.
 - KDE desktop icons over the wallpaper are experimental.
+- Cinnamon support (`cinnamon_extension/`) has not been checked in a live Cinnamon session. The extension
+  is written against Cinnamon's API, so the first run may need fixes. `wallora doctor` and the Cinnamon log
+  show what fails.
 - Keeping the wallpaper above the desktop shell (see Features) is covered by unit tests only. It has not been checked in a live DankMaterialShell/Niri or Plasma session, so timing may need adjustment.
 - `RenderContext.cpp` and `WallpaperApplication.cpp` were not compiled in the development
   environment (CEF was not available there). If the build fails in them, please send the error text:

@@ -3,7 +3,8 @@
 Each monitor gets a level: "fullscreen" (a window covers the whole monitor),
 "window" (an ordinary window is open) or "none".  The level comes from the
 first source that knows the session: Niri IPC, the KWin bridge on Plasma, the
-GNOME Shell extension, or the user's own detector command.
+org.wallora.Windows service (exported by the GNOME Shell extension or the
+Cinnamon extension), or the user's own detector command.
 """
 
 from __future__ import annotations
@@ -153,7 +154,7 @@ class WindowWatcher:
         """Which windows are open per monitor: {display name: none|normal|maximized|fullscreen}.
 
         Niri is asked over its IPC, Plasma through the KWin bridge, and other
-        desktops through the GNOME Shell extension.  None means no source is
+        desktops (GNOME, Cinnamon) through the org.wallora.Windows service.  None means no source is
         available for this session.
         """
         session = engine_mod.detect_session()
